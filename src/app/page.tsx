@@ -23,7 +23,8 @@ import {
   Zap,
   Bug,
   FileCode,
-  Files
+  Files,
+  Download
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -175,6 +176,17 @@ export default function SyntaxSensePage() {
     } finally {
       setIsAnalyzing(false);
     }
+  };
+
+  const handleDownloadWorkspace = () => {
+    if (!result) return;
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `syntaxsense-workspace-${new Date().getTime()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const loadSession = (session: any) => {
@@ -408,6 +420,16 @@ export default function SyntaxSensePage() {
                   >
                     OUTPUT
                   </button>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-[#858585] hover:text-white" onClick={handleDownloadWorkspace} disabled={!result}>
+                          <Download className="w-3.5 h-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Download Workspace</TooltipContent>
+                    </Tooltip>
+                  </div>
                </div>
                
                <div className="flex-1 p-4 font-code text-[12px] overflow-y-auto custom-scrollbar">
