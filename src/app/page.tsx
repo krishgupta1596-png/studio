@@ -293,10 +293,50 @@ export default function SyntaxSensePage() {
 
         {/* Main Editor */}
         <main className="flex-1 flex flex-col min-w-0 bg-[#1e1e1e] relative">
-          <div className="h-9 bg-[#252526] flex items-center border-b border-[#1e1e1e]">
-            <div className="h-full bg-[#1e1e1e] px-4 flex items-center gap-2 border-r border-[#2b2b2b] min-w-[120px]">
-              <FileCode className="w-4 h-4 text-[#007acc]" />
-              <span className="text-[11px] text-[#cccccc]">main.{language.substring(0,2)}</span>
+          <div className="h-9 bg-[#252526] flex items-center border-b border-[#1e1e1e] justify-between pr-4">
+            <div className="flex items-center h-full">
+              <div className="h-full bg-[#1e1e1e] px-4 flex items-center gap-2 border-r border-[#2b2b2b] min-w-[120px]">
+                <FileCode className="w-4 h-4 text-[#007acc]" />
+                <span className="text-[11px] text-[#cccccc]">main.{language.substring(0,2)}</span>
+              </div>
+            </div>
+
+            {/* Moved Toolbar to Header */}
+            <div className="flex items-center gap-3">
+              <Select value={language} onValueChange={(v) => { setLanguage(v); setIsManualLanguage(true); }}>
+                <SelectTrigger className="w-[110px] h-6 bg-[#1e1e1e] border-[#333] text-[10px] text-[#cccccc] rounded focus:ring-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#252526] border-[#333] text-[#cccccc]">
+                  {LANGUAGES.map(lang => (
+                    <SelectItem key={lang} value={lang} className="text-[11px]">{lang}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <div className="flex items-center gap-1">
+                <Button 
+                  size="sm" 
+                  variant="ghost"
+                  className="h-6 px-2 hover:bg-[#333] text-[#cccccc] text-[10px] font-bold rounded gap-1.5"
+                  onClick={handleRun}
+                  disabled={isRunning || !code.trim()}
+                >
+                  {isRunning ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3 text-yellow-400" />}
+                  RUN
+                </Button>
+
+                <Button 
+                  size="sm" 
+                  variant="ghost"
+                  className="h-6 px-2 bg-[#007acc]/10 hover:bg-[#007acc]/20 text-[#007acc] text-[10px] font-bold rounded gap-1.5"
+                  onClick={handleAnalyze}
+                  disabled={isAnalyzing || !code.trim()}
+                >
+                  {isAnalyzing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3 fill-current" />}
+                  DIAGNOSTIC
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -323,40 +363,6 @@ export default function SyntaxSensePage() {
                 tabSize: 2,
               }}
             />
-            
-            {/* Toolbar */}
-            <div className="absolute top-4 right-8 flex gap-3 z-10">
-              <Select value={language} onValueChange={(v) => { setLanguage(v); setIsManualLanguage(true); }}>
-                <SelectTrigger className="w-[120px] h-8 bg-[#252526] border-[#333] text-[11px] text-[#cccccc] rounded-md focus:ring-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="bg-[#252526] border-[#333] text-[#cccccc]">
-                  {LANGUAGES.map(lang => (
-                    <SelectItem key={lang} value={lang} className="text-[11px]">{lang}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Button 
-                size="sm" 
-                className="h-8 bg-[#333] hover:bg-[#444] text-white text-[11px] font-bold rounded-md gap-2"
-                onClick={handleRun}
-                disabled={isRunning || !code.trim()}
-              >
-                {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4 text-yellow-400" />}
-                RUN
-              </Button>
-
-              <Button 
-                size="sm" 
-                className="h-8 bg-[#007acc] hover:bg-[#0062a3] text-white text-[11px] font-bold rounded-md gap-2"
-                onClick={handleAnalyze}
-                disabled={isAnalyzing || !code.trim()}
-              >
-                {isAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
-                DIAGNOSTIC
-              </Button>
-            </div>
           </div>
 
           {/* Bottom Panel */}
