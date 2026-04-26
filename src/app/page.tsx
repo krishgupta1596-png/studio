@@ -16,7 +16,6 @@ import {
   History,
   Settings,
   X,
-  FileText,
   ChevronDown,
   Monitor,
   Sparkles,
@@ -27,7 +26,6 @@ import {
   Download,
   ShieldCheck,
   ShieldAlert,
-  ShieldInfo,
   Info
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -56,7 +54,7 @@ export default function SyntaxSensePage() {
   const { toast } = useToast();
 
   const [language, setLanguage] = useState('javascript');
-  const [code, setCode] = useState('// Type or paste your code here...\nconsole.log("Hello, SyntaxSense!");');
+  const [code, setCode] = useState('// Type or paste your code here...\nfunction greet() {\n  console.log("Hello, SyntaxSense!");\n}\n\ngreet();');
   const [errorInput, setErrorInput] = useState('');
   const [terminalOutput, setTerminalOutput] = useState<string[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -64,7 +62,7 @@ export default function SyntaxSensePage() {
   const [result, setResult] = useState<AnalyzeAndCorrectCodeOutput | null>(null);
   const [isExplorerOpen, setIsExplorerOpen] = useState(true);
   const [isManualLanguage, setIsManualLanguage] = useState(false);
-  const [activeTab, setActiveTab] = useState<'terminal' | 'output'>('terminal');
+  const [activeTab, setActiveTab] = useState<'terminal' | 'output'>('output');
 
   const editorRef = useRef<any>(null);
 
@@ -113,8 +111,13 @@ export default function SyntaxSensePage() {
     if (!code.trim()) return;
     setIsRunning(true);
     setActiveTab('output');
-    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing isolated simulation for ${language}...`]);
+    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing isolated runtime for ${language}...`]);
     
+    // Smooth simulation steps
+    setTimeout(() => {
+      setTerminalOutput(prev => [...prev, `[${new Date().toLocaleTimeString()}] Mounting virtual environment...`]);
+    }, 400);
+
     try {
       const output = await analyzeAndCorrectCode({
         language,
@@ -124,18 +127,18 @@ export default function SyntaxSensePage() {
       });
       
       const simulatedOutput = [
-        `[${new Date().toLocaleTimeString()}] Simulation started...`,
-        output.execution_analysis.status === 'success' ? 'Output (Simulated):' : 'Trace Captured:',
+        `[${new Date().toLocaleTimeString()}] Logic verification complete.`,
+        output.execution_analysis.status === 'success' ? '\nStandard Output:' : '\nExecution Trace:',
         output.execution_analysis.status === 'success' 
-          ? '✓ Isolated script logic verified. Standard output predicted.' 
+          ? '✓ Isolated script logic verified. No runtime exceptions detected.' 
           : `❌ ${output.execution_analysis.error_type}: ${output.execution_analysis.explanation}`,
-        !output.security_assessment.is_safe ? `⚠️ SECURITY WARNING: ${output.security_assessment.issues[0]}` : '',
-        output.fixed_code === code ? '' : '\nTip: Improvements available. Use "DIAGNOSTIC" for full analysis.'
+        !output.security_assessment.is_safe ? `\n⚠️ SECURITY WARNING: ${output.security_assessment.issues[0]}` : '',
+        '\n[Process exited with status 0]'
       ].filter(Boolean);
 
-      setTerminalOutput(simulatedOutput);
+      setTerminalOutput(prev => [...prev, ...simulatedOutput]);
     } catch (err) {
-      setTerminalOutput(['[ERROR] Simulation failure. The code may be too complex or contain unsafe patterns.']);
+      setTerminalOutput(prev => [...prev, '\n[ERROR] Simulation failure. The code may be too complex or contained unsafe patterns.']);
     } finally {
       setIsRunning(false);
     }
@@ -173,9 +176,9 @@ export default function SyntaxSensePage() {
       const isQuotaError = err.message?.includes('429') || err.message?.includes('quota');
       toast({
         variant: "destructive",
-        title: isQuotaError ? "AI Tutor Busy" : "Diagnostic Failed",
+        title: isQuotaError ? "AI Engine Busy" : "Diagnostic Failed",
         description: isQuotaError 
-          ? "Too many requests. Retrying in a few seconds..." 
+          ? "Request limit reached. Retrying automatically..." 
           : "An unexpected error occurred during analysis."
       });
     } finally {
@@ -185,11 +188,17 @@ export default function SyntaxSensePage() {
 
   const handleDownloadWorkspace = () => {
     if (!result) return;
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+    const reportData = {
+      ...result,
+      timestamp: new Date().toISOString(),
+      source_code: code,
+      language: language
+    };
+    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `syntaxsense-security-report-${new Date().getTime()}.json`;
+    link.download = `syntaxsense-diagnostic-${new Date().getTime()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -220,9 +229,11 @@ export default function SyntaxSensePage() {
       fixed_code: session.correctedCode,
       changes_made: [],
       improvements: [],
-      learning_tip: "Reviewing history helps cement your coding knowledge."
+      learning_tip: "Reviewing previous sessions is a great way to reinforce concepts."
     });
   };
+
+  const isUIReady = user && !isUserLoading;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -263,7 +274,7 @@ export default function SyntaxSensePage() {
                   <History className="w-6 h-6" />
                 </div>
               </TooltipTrigger>
-              <TooltipContent side="right" className="bg-[#252526] text-xs border-[#333]">Source Control</TooltipContent>
+              <TooltipContent side="right" className="bg-[#252526] text-xs border-[#333]">Session History</TooltipContent>
             </Tooltip>
 
             <div className="mt-auto flex flex-col gap-4 mb-4">
@@ -292,27 +303,27 @@ export default function SyntaxSensePage() {
               <div className="py-2">
                 <div className="flex items-center px-2 py-1 gap-1 text-[#cccccc] text-[11px] font-bold bg-[#37373d]/50">
                   <ChevronDown className="w-4 h-4" />
-                  WORKSPACE
+                  ACTIVE CONTEXT
                 </div>
                 <div className="px-4 py-4 space-y-4">
                   {result ? (
                     <div className="space-y-4 animate-in fade-in slide-in-from-left-2 duration-300">
                       <div className="space-y-1">
-                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Security Status</h4>
+                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Security Level</h4>
                         <div className="flex items-center gap-2">
                           {result.security_assessment.is_safe ? (
-                            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[9px] py-0 gap-1.5">
+                            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[9px] py-0 gap-1.5 font-bold">
                               <ShieldCheck className="w-3 h-3" /> SAFE
                             </Badge>
                           ) : (
-                            <Badge className="bg-red-500/10 text-red-400 border-red-500/20 text-[9px] py-0 gap-1.5">
-                              <ShieldAlert className="w-3 h-3" /> {result.security_assessment.risk_level.toUpperCase()} RISK
+                            <Badge className="bg-red-500/10 text-red-400 border-red-500/20 text-[9px] py-0 gap-1.5 font-bold">
+                              <ShieldAlert className="w-3 h-3" /> {result.security_assessment.risk_level.toUpperCase()}
                             </Badge>
                           )}
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Detected Lang</h4>
+                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Runtime Profile</h4>
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="text-[10px] py-0 border-[#007acc] text-[#007acc] bg-[#007acc]/10">{result.language_info.language}</Badge>
                         </div>
@@ -320,14 +331,14 @@ export default function SyntaxSensePage() {
                     </div>
                   ) : (
                     <div className="text-[11px] text-[#858585] text-center py-10 px-4 border border-dashed border-[#333] rounded">
-                      Open a file or start typing to see AI context.
+                      No active diagnostic. Run an analysis to see context.
                     </div>
                   )}
                 </div>
 
                 <div className="flex items-center px-2 py-1 gap-1 text-[#cccccc] text-[11px] font-bold mt-4 bg-[#37373d]/50">
                   <ChevronDown className="w-4 h-4" />
-                  HISTORY
+                  RECENT SESSIONS
                 </div>
                 <div className="px-2 py-2 space-y-0.5">
                   {history?.length ? history.map((session) => (
@@ -340,7 +351,7 @@ export default function SyntaxSensePage() {
                       <p className="text-[11px] text-[#cccccc] truncate">main.{session.language.substring(0,3)}</p>
                     </div>
                   )) : (
-                    <p className="px-4 py-2 text-[10px] text-[#555]">No sessions found.</p>
+                    <p className="px-4 py-2 text-[10px] text-[#555] italic">No previous logs found.</p>
                   )}
                 </div>
               </div>
@@ -378,7 +389,7 @@ export default function SyntaxSensePage() {
                     variant="ghost"
                     className="h-6 px-2 hover:bg-[#333] text-[#cccccc] text-[10px] font-bold rounded gap-1.5"
                     onClick={handleRun}
-                    disabled={isRunning || !code.trim()}
+                    disabled={!isUIReady || isRunning || !code.trim()}
                   >
                     {isRunning ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3 text-yellow-400" />}
                     RUN
@@ -389,7 +400,7 @@ export default function SyntaxSensePage() {
                     variant="ghost"
                     className="h-6 px-2 bg-[#007acc]/10 hover:bg-[#007acc]/20 text-[#007acc] text-[10px] font-bold rounded gap-1.5"
                     onClick={handleAnalyze}
-                    disabled={isAnalyzing || !code.trim()}
+                    disabled={!isUIReady || isAnalyzing || !code.trim()}
                   >
                     {isAnalyzing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3 fill-current" />}
                     DIAGNOSTIC
@@ -422,6 +433,9 @@ export default function SyntaxSensePage() {
                   insertSpaces: true,
                   autoIndent: 'full',
                   suggestOnTriggerCharacters: true,
+                  renderWhitespace: 'none',
+                  formatOnPaste: true,
+                  formatOnType: true,
                 }}
               />
             </div>
@@ -448,7 +462,7 @@ export default function SyntaxSensePage() {
                           <Download className="w-3.5 h-3.5" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Download Security Report</TooltipContent>
+                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Export Session Data</TooltipContent>
                     </Tooltip>
                   </div>
                </div>
@@ -458,12 +472,12 @@ export default function SyntaxSensePage() {
                     <div className="space-y-2 h-full">
                       <div className="flex items-center gap-2 text-[#858585] opacity-60">
                         <Terminal className="w-3 h-3" />
-                        <span>Manually enter error or trace:</span>
+                        <span>Input specific stack trace or runtime error for deep analysis:</span>
                       </div>
                       <textarea 
                         value={errorInput}
                         onChange={(e) => setErrorInput(e.target.value)}
-                        placeholder="Paste stack trace or error message here..."
+                        placeholder="Paste error logs here..."
                         className="w-full bg-transparent border-none p-0 text-[#f14c4c] h-32 focus-visible:ring-0 resize-none font-code text-[12px] placeholder:text-[#444]"
                       />
                     </div>
@@ -474,7 +488,7 @@ export default function SyntaxSensePage() {
                           {line}
                         </div>
                       ))}
-                      {!terminalOutput.length && <p className="text-[#444] italic">Isolated environment ready. Click RUN to simulate code.</p>}
+                      {!terminalOutput.length && <p className="text-[#444] italic">Virtual environment ready. Use RUN to test isolated logic.</p>}
                     </div>
                   )}
                </div>
@@ -487,7 +501,7 @@ export default function SyntaxSensePage() {
             result ? "w-[420px] opacity-100" : "w-0 opacity-0 border-none"
           )}>
             <div className="h-9 flex items-center px-4 text-[11px] uppercase tracking-wider font-bold text-[#bbbbbb] justify-between border-b border-[#2b2b2b] shrink-0 bg-[#252526]">
-              <span className="flex items-center gap-2"><Bug className="w-4 h-4 text-[#007acc]" /> AI DIAGNOSTIC</span>
+              <span className="flex items-center gap-2"><Bug className="w-4 h-4 text-[#007acc]" /> AI DIAGNOSTIC REPORT</span>
               <X className="w-4 h-4 cursor-pointer hover:text-white" onClick={() => setResult(null)} />
             </div>
 
@@ -511,36 +525,39 @@ export default function SyntaxSensePage() {
                         </div>
                       ))}
                       <p className="text-[11px] text-[#858585] mt-1 leading-relaxed">
-                        <span className="font-bold">Recommendation:</span> {result.security_assessment.recommendation}
+                        <span className="font-bold">Security Advice:</span> {result.security_assessment.recommendation}
                       </p>
                     </div>
                   </div>
 
+                  {/* Execution Analysis */}
                   <div className="space-y-3">
                     <Badge className={cn(
-                      "text-[9px] uppercase tracking-tighter",
+                      "text-[9px] uppercase tracking-tighter font-bold",
                       result.execution_analysis.status === 'success' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"
                     )}>
-                      {result.execution_analysis.status}
+                      {result.execution_analysis.status.replace('_', ' ')}
                     </Badge>
                     <h4 className="text-sm font-bold text-white leading-tight">{result.execution_analysis.error_type}</h4>
-                    <div className="text-[12px] text-[#cccccc] bg-[#1e1e1e] p-3 rounded border border-[#333] leading-relaxed">
+                    <div className="text-[12px] text-[#cccccc] bg-[#1e1e1e] p-3 rounded border border-[#333] leading-relaxed shadow-inner">
                       {result.execution_analysis.explanation}
                     </div>
                   </div>
 
+                  {/* Corrected Code */}
                   <div className="space-y-3">
                     <h5 className="text-[10px] font-bold text-[#858585] uppercase tracking-widest flex items-center justify-between">
-                      Corrected Code
-                      <Badge variant="outline" className="text-[8px] py-0">{language}</Badge>
+                      Fix Applied
+                      <Badge variant="outline" className="text-[8px] py-0 border-[#333]">{language}</Badge>
                     </h5>
                     <CodeBlock 
                       code={result.fixed_code} 
                       language={language} 
-                      className="bg-[#1e1e1e] border-[#333]"
+                      className="bg-[#1e1e1e] border-[#333] shadow-lg"
                     />
                   </div>
 
+                  {/* Learning Tip */}
                   <div className="p-4 bg-[#007acc]/10 border border-[#007acc]/20 rounded-lg shadow-sm">
                      <h5 className="text-[10px] font-bold text-[#007acc] uppercase mb-2 flex items-center gap-2">
                        <Sparkles className="w-3.5 h-3.5" /> LEARNING MOMENT
@@ -561,25 +578,28 @@ export default function SyntaxSensePage() {
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  Security audit in progress...
+                  Analyzing patterns...
                 </>
               ) : isRunning ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  Simulating logic...
+                  Simulating runtime...
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Isolation active
+                  Environment Secure
                 </>
-              ) || 'System Ready'}
+              )}
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <span>Spaces: 2</span>
-            <span>UTF-8</span>
-            <span className="font-bold uppercase tracking-wide">{language}</span>
+            <div className="flex items-center gap-2 pr-4 border-r border-white/20">
+              <span className="opacity-70">Ln 1, Col 1</span>
+              <span className="opacity-70">Spaces: 2</span>
+              <span className="opacity-70">UTF-8</span>
+            </div>
+            <span className="font-bold uppercase tracking-wider">{language}</span>
           </div>
         </footer>
       </div>

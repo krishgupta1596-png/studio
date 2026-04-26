@@ -1,26 +1,20 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for SyntaxSense to analyze user-provided code and error messages,
- * providing detailed language context, structured debugging, corrected code, security audits, and learning tips.
+ * @fileOverview A robust Genkit flow for SyntaxSense to analyze and correct code.
+ * Includes security audits and classification of error types.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-/**
- * Defines the input schema for the analyzeAndCorrectCode flow.
- */
 const AnalyzeAndCorrectCodeInputSchema = z.object({
   language: z.string().describe('The programming language of the provided code.'),
   code: z.string().describe('The code snippet provided by the user.'),
   error: z.string().describe('The error message or execution result received by the user.'),
-  output: z.string().optional().describe('Standard output from the execution, if any.'),
+  output: z.string().default('').describe('Standard output from the execution, if any.'),
 });
 export type AnalyzeAndCorrectCodeInput = z.infer<typeof AnalyzeAndCorrectCodeInputSchema>;
 
-/**
- * Defines the detailed output schema for the analyzeAndCorrectCode flow.
- */
 const AnalyzeAndCorrectCodeOutputSchema = z.object({
   language_info: z.object({
     language: z.string().describe('The name of the language.'),
@@ -47,38 +41,31 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
 });
 export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
 
-/**
- * A wrapper function to execute the analyzeAndCorrectCode Genkit flow.
- */
 export async function analyzeAndCorrectCode(
   input: AnalyzeAndCorrectCodeInput
 ): Promise<AnalyzeAndCorrectCodeOutput> {
   return analyzeAndCorrectCodeFlow(input);
 }
 
-/**
- * Defines the prompt for the code analysis and correction with a security-first focus.
- */
 const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert multi-language coding assistant, debugger, and cybersecurity specialist.
+  prompt: `You are an expert multi-language coding assistant and debugger.
 
-Analyze the given code for syntax errors, runtime issues, AND security vulnerabilities.
+Analyze the given code for syntax errors, runtime issues, and security vulnerabilities.
 
 Security Audit Requirements:
-- Check for unsafe operations: file system access, system commands (exec, shell), network requests to sensitive IPs.
-- Check for poor practices: hardcoded secrets, SQL injection patterns, lack of input sanitization.
-- If code looks malicious, flag it in security_assessment with HIGH risk and explain why.
+- Flag unsafe system calls, dangerous imports, or hardcoded secrets.
+- Check for common security pitfalls like unsanitized input or SQL patterns.
 
-Return your response in structured JSON format for UI rendering.
+Output Classification:
+- Mark as "compile_error" if the code won't run due to syntax.
+- Mark as "runtime_error" if it crashes during execution.
+- Mark as "success" if logic is sound but can be improved.
 
 Rules:
-- Keep explanations simple and beginner-friendly.
-- Be clear and structured.
-- If no error → mark status "success" and suggest improvements.
-- ALWAYS provide a security_assessment.
+- Keep explanations simple and structured.
 - Return ONLY valid JSON.
 
 Language: {{{language}}}
@@ -92,9 +79,6 @@ Execution Error:
 {{{error}}}`,
 });
 
-/**
- * Defines the Genkit flow for analyzing and correcting code.
- */
 const analyzeAndCorrectCodeFlow = ai.defineFlow(
   {
     name: 'analyzeAndCorrectCodeFlow',
@@ -108,18 +92,19 @@ const analyzeAndCorrectCodeFlow = ai.defineFlow(
     while (retries > 0) {
       try {
         const {output} = await analyzeAndCorrectCodePrompt(input);
-        return output!;
+        if (!output) throw new Error('No output returned from AI engine');
+        return output;
       } catch (error: any) {
         const isQuotaError = error.message?.includes('429') || error.message?.includes('quota');
         if (retries > 1 && isQuotaError) {
           await new Promise(resolve => setTimeout(resolve, delay));
           retries--;
-          delay *= 2; // Exponential backoff
+          delay *= 2; 
           continue;
         }
         throw error;
       }
     }
-    throw new Error('Maximum retries exceeded');
+    throw new Error('AI analysis timed out due to high traffic.');
   }
 );
