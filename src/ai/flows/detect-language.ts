@@ -1,7 +1,7 @@
 'use server';
 /**
  * @fileOverview A Genkit flow for SyntaxSense to detect the programming language of a code snippet.
- *
+ * 
  * - detectLanguage - A function that handles the language detection process.
  * - DetectLanguageInput - The input type for the detectLanguage function.
  * - DetectLanguageOutput - The return type for the detectLanguage function.
@@ -21,17 +21,85 @@ const DetectLanguageOutputSchema = z.object({
 });
 export type DetectLanguageOutput = z.infer<typeof DetectLanguageOutputSchema>;
 
+/**
+ * A heuristic tool to detect common programming languages based on code patterns.
+ */
+const detectLanguageSmartTool = ai.defineTool(
+  {
+    name: 'detectLanguageSmart',
+    description: 'A heuristic tool to detect common programming languages based on code patterns.',
+    inputSchema: z.object({ code: z.string() }),
+    outputSchema: z.string(),
+  },
+  async (input) => {
+    const code = input.code.toLowerCase();
+
+    // Python
+    if (code.includes("def ") || code.includes("print(") || code.includes("import ")) {
+      return "Python";
+    }
+
+    // C++
+    if (code.includes("#include") || code.includes("cout") || code.includes("std::")) {
+      return "C++";
+    }
+
+    // Java
+    if (code.includes("public static void main") || code.includes("system.out.println")) {
+      return "Java";
+    }
+
+    // JavaScript
+    if (code.includes("console.log") || code.includes("function") || code.includes("=>")) {
+      return "JavaScript";
+    }
+
+    // HTML
+    if (code.includes("<html") || code.includes("<div") || code.includes("<body")) {
+      return "HTML";
+    }
+
+    // CSS
+    if (code.includes("{") && code.includes("}") && code.includes(":") && code.includes(";")) {
+      return "CSS";
+    }
+
+    // SQL
+    if (code.includes("select ") || code.includes("from ") || code.includes("where ")) {
+      return "SQL";
+    }
+
+    // C
+    if (code.includes("printf(") && code.includes("#include")) {
+      return "C";
+    }
+
+    // Go
+    if (code.includes("package main") || code.includes("fmt.println")) {
+      return "Go";
+    }
+
+    // Rust
+    if (code.includes("fn main") || code.includes("println!")) {
+      return "Rust";
+    }
+
+    return "Unknown";
+  }
+);
+
 export async function detectLanguage(input: DetectLanguageInput): Promise<DetectLanguageOutput> {
   return detectLanguageFlow(input);
 }
 
 const detectLanguagePrompt = ai.definePrompt({
   name: 'detectLanguagePrompt',
+  tools: [detectLanguageSmartTool],
   input: {schema: DetectLanguageInputSchema},
   output: {schema: DetectLanguageOutputSchema},
   prompt: `You are a programming language detector.
 
-Identify the programming language of the given code.
+First, use the detectLanguageSmart tool to check for common signatures and keyword patterns. If the tool identifies a specific language, use that result to inform your final identification. If the tool returns "Unknown", perform a deep analysis of the syntax, brackets, and library patterns in the code to make your best determination.
 
 Return ONLY JSON in this format:
 {

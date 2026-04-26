@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from '@/components/SyntaxSense/Navbar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,24 +23,60 @@ import {
   Sparkles,
   ChevronRight,
   History,
-  SearchCode
+  SearchCode,
+  X,
+  Clock
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { 
+  useUser, 
+  useFirestore, 
+  useCollection, 
+  useMemoFirebase, 
+  setDocumentNonBlocking, 
+  initiateAnonymousSignIn,
+  useAuth
+} from '@/firebase';
+import { collection, query, orderBy, limit, DocumentData, doc } from 'firebase/firestore';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const LANGUAGES = [
-  'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'Ruby', 'Go', 'PHP', 'Swift'
+  'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'Ruby', 'Go', 'PHP', 'Swift', 'HTML', 'CSS', 'SQL', 'Rust', 'C'
 ];
 
 export default function SyntaxSensePage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const auth = useAuth();
+  const { toast } = useToast();
+
   const [language, setLanguage] = useState('JavaScript');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [result, setResult] = useState<AnalyzeAndCorrectCodeOutput | null>(null);
-  const { toast } = useToast();
+
+  // Firestore History
+  const historyQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'debuggingSessions'),
+      orderBy('timestamp', 'desc'),
+      limit(20)
+    );
+  }, [firestore, user]);
+
+  const { data: history } = useCollection<DocumentData>(historyQuery);
+
+  useEffect(() => {
+    if (!isUserLoading && !user && auth) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [user, isUserLoading, auth]);
 
   const handleAnalyze = async () => {
     if (!code.trim()) return;
@@ -52,6 +88,26 @@ export default function SyntaxSensePage() {
         error: error || 'No specific error message provided.'
       });
       setResult(output);
+
+      // Save to Firestore if user is authenticated
+      if (user && firestore) {
+        const sessionRef = collection(firestore, 'users', user.uid, 'debuggingSessions');
+        // Relational integrity requirement: request.resource.data.id == debuggingSessionId
+        // We create a document reference first to get the ID, then set it.
+        const newDocRef = doc(sessionRef);
+        setDocumentNonBlocking(newDocRef, {
+          ownerId: user.uid,
+          id: newDocRef.id,
+          timestamp: new Date().toISOString(),
+          language: language,
+          submittedCode: code,
+          submittedError: error || 'No specific error',
+          identifiedError: output.debug.error,
+          explanation: output.debug.explanation,
+          correctedCode: output.fixed_code,
+          tips: output.language_info.tips,
+        }, { merge: true });
+      }
     } catch (err) {
       console.error(err);
       toast({
@@ -69,15 +125,9 @@ export default function SyntaxSensePage() {
     setIsDetecting(true);
     try {
       const { language: detected, confidence } = await detectLanguage({ code });
-      
-      // Normalize the detected language to our list if possible
       const matched = LANGUAGES.find(l => l.toLowerCase() === detected.toLowerCase());
-      if (matched) {
-        setLanguage(matched);
-      } else {
-        // If not in our list, we still update it but might not match the dropdown exactly
-        setLanguage(detected);
-      }
+      if (matched) setLanguage(matched);
+      else setLanguage(detected);
 
       toast({
         title: `Language Detected: ${detected}`,
@@ -95,6 +145,31 @@ export default function SyntaxSensePage() {
     }
   };
 
+  const loadSession = (session: any) => {
+    setLanguage(session.language);
+    setCode(session.submittedCode);
+    setError(session.submittedError);
+    // Reconstruct a result object to show in UI
+    setResult({
+      language_info: {
+        language: session.language,
+        description: "Historical session loaded.",
+        common_errors: [],
+        tips: session.tips || [],
+        example: ""
+      },
+      debug: {
+        error: session.identifiedError,
+        explanation: session.explanation,
+        why: "Loaded from history."
+      },
+      fixed_code: session.correctedCode,
+      changes: [],
+      improvements: [],
+      learning_tip: "Reviewing a previous session can help reinforce what you've learned."
+    });
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background selection:bg-accent/30 text-foreground">
       <Navbar />
@@ -102,7 +177,7 @@ export default function SyntaxSensePage() {
       <main className="flex-1 max-w-[1800px] mx-auto w-full p-4 lg:p-6 overflow-hidden h-[calc(100vh-64px)]">
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full">
           
-          {/* LEFT PANEL: Language Info (Col 1-3) */}
+          {/* LEFT PANEL: Language Info */}
           <aside className="xl:col-span-3 space-y-4 overflow-y-auto pr-2 custom-scrollbar">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
@@ -149,23 +224,73 @@ export default function SyntaxSensePage() {
                   </ul>
                 </div>
 
-                <div className="space-y-3">
-                  <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Best Practice Example</h3>
-                  <div className="rounded-xl overflow-hidden border border-white/10">
-                    <pre className="p-4 bg-black/40 text-[10px] font-code text-blue-200/80 leading-relaxed">
-                      {result.language_info.example}
-                    </pre>
+                {result.language_info.example && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Best Practice Example</h3>
+                    <div className="rounded-xl overflow-hidden border border-white/10">
+                      <pre className="p-4 bg-black/40 text-[10px] font-code text-blue-200/80 leading-relaxed">
+                        {result.language_info.example}
+                      </pre>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             ) : (
               <div className="h-40 border-2 border-dashed border-white/5 rounded-2xl flex items-center justify-center p-6 text-center">
                 <p className="text-white/20 text-xs">Run analysis to load language-specific insights and tips.</p>
               </div>
             )}
+
+            {/* History Trigger */}
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="w-full justify-start gap-2 border-white/5 bg-white/5 hover:bg-white/10 text-white/60 text-xs">
+                  <History className="w-4 h-4" />
+                  View Debugging History
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-[350px] bg-card border-white/10 p-0">
+                <SheetHeader className="p-6 border-b border-white/5">
+                  <SheetTitle className="text-white flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-accent" />
+                    Session History
+                  </SheetTitle>
+                </SheetHeader>
+                <ScrollArea className="h-[calc(100vh-80px)]">
+                  <div className="p-4 space-y-3">
+                    {history && history.length > 0 ? (
+                      history.map((session) => (
+                        <Card 
+                          key={session.id} 
+                          className="bg-white/5 border-white/10 cursor-pointer hover:bg-white/10 transition-colors"
+                          onClick={() => loadSession(session)}
+                        >
+                          <CardContent className="p-4 space-y-2">
+                            <div className="flex justify-between items-center">
+                              <Badge className="bg-primary/20 text-accent border-none">{session.language}</Badge>
+                              <span className="text-[10px] text-white/20">
+                                {new Date(session.timestamp).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <p className="text-xs text-white/70 line-clamp-2 font-code">
+                              {session.submittedCode}
+                            </p>
+                          </CardContent>
+                        </Card>
+                      ))
+                    ) : (
+                      <div className="text-center py-20 text-white/20 space-y-2">
+                        <History className="w-10 h-10 mx-auto opacity-10" />
+                        <p className="text-xs">No previous sessions found.</p>
+                      </div>
+                    )}
+                  </div>
+                </ScrollArea>
+              </SheetContent>
+            </Sheet>
           </aside>
 
-          {/* CENTER PANEL: Code Editor + Buttons (Col 4-8) */}
+          {/* CENTER PANEL: Code Editor */}
           <section className="xl:col-span-5 flex flex-col gap-4">
              <div className="flex items-center justify-between bg-white/5 p-2 rounded-t-xl border-x border-t border-white/10">
                 <div className="flex items-center gap-2">
@@ -237,7 +362,7 @@ export default function SyntaxSensePage() {
              </div>
           </section>
 
-          {/* RIGHT PANEL: Output (Col 9-12) */}
+          {/* RIGHT PANEL: Output */}
           <aside className="xl:col-span-4 flex flex-col gap-4 overflow-y-auto pr-2 custom-scrollbar">
             
             {/* Run Output (Terminal Style) */}
@@ -326,34 +451,23 @@ export default function SyntaxSensePage() {
                 </div>
 
                 {/* Changes & Improvements */}
-                <div className="grid grid-cols-1 gap-4">
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
-                    <h4 className="text-[10px] font-headline font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
-                      <ListChecks className="w-3.5 h-3.5" /> Changes Applied
-                    </h4>
-                    <ul className="space-y-1.5">
-                      {result.changes.map((change, i) => (
-                        <li key={i} className="text-xs text-white/60 flex items-start gap-2">
-                          <span className="text-emerald-400 mt-1">•</span>
-                          {change}
-                        </li>
-                      ))}
-                    </ul>
+                {result.changes.length > 0 && (
+                  <div className="grid grid-cols-1 gap-4">
+                    <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                      <h4 className="text-[10px] font-headline font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                        <ListChecks className="w-3.5 h-3.5" /> Changes Applied
+                      </h4>
+                      <ul className="space-y-1.5">
+                        {result.changes.map((change, i) => (
+                          <li key={i} className="text-xs text-white/60 flex items-start gap-2">
+                            <span className="text-emerald-400 mt-1">•</span>
+                            {change}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
-                    <h4 className="text-[10px] font-headline font-bold text-accent uppercase tracking-wider flex items-center gap-2">
-                      <Sparkles className="w-3.5 h-3.5" /> Best Practices
-                    </h4>
-                    <ul className="space-y-1.5">
-                      {result.improvements.map((imp, i) => (
-                        <li key={i} className="text-xs text-white/60 flex items-start gap-2">
-                          <span className="text-accent mt-1">•</span>
-                          {imp}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+                )}
               </div>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-white/5 rounded-2xl bg-white/[0.01]">
