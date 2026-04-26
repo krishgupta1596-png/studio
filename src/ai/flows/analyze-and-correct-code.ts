@@ -32,7 +32,7 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
     tips: z.array(z.string()).describe('Basic tips for beginners.'),
     example: z.string().describe('A correct example snippet.'),
   }),
-  debug: z.object({
+  execution_analysis: z.object({
     error: z.string().describe('A clear identification of the error.'),
     explanation: z.string().describe('A simple, beginner-friendly explanation.'),
     why: z.string().describe('An explanation of why this error happened.'),
@@ -64,33 +64,13 @@ const analyzeAndCorrectCodePrompt = ai.definePrompt({
 
 Analyze the given code and error.
 
-Return your response in JSON format so it can be saved into separate files.
-
-Format:
-{
-  "language_info": {
-    "language": "",
-    "description": "",
-    "common_errors": [],
-    "tips": [],
-    "example": ""
-  },
-  "debug": {
-    "error": "",
-    "explanation": "",
-    "why": ""
-  },
-  "fixed_code": "",
-  "changes": [],
-  "improvements": [],
-  "learning_tip": ""
-}
+Return your response in JSON format.
 
 Rules:
 - Keep explanations simple and beginner-friendly
 - Do not add extra text outside JSON
 - Make sure JSON is valid
-- If no error, write "No error found"
+- If no error, write "No error found" in the error field.
 
 Language: {{{language}}}
 Code: {{{code}}}

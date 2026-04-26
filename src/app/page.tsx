@@ -20,12 +20,12 @@ import {
   Wand2, 
   GraduationCap,
   ListChecks,
-  Sparkles,
   ChevronRight,
   History,
   SearchCode,
-  X,
-  Clock
+  Clock,
+  Download,
+  FileJson
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -92,8 +92,6 @@ export default function SyntaxSensePage() {
       // Save to Firestore if user is authenticated
       if (user && firestore) {
         const sessionRef = collection(firestore, 'users', user.uid, 'debuggingSessions');
-        // Relational integrity requirement: request.resource.data.id == debuggingSessionId
-        // We create a document reference first to get the ID, then set it.
         const newDocRef = doc(sessionRef);
         setDocumentNonBlocking(newDocRef, {
           ownerId: user.uid,
@@ -102,8 +100,8 @@ export default function SyntaxSensePage() {
           language: language,
           submittedCode: code,
           submittedError: error || 'No specific error',
-          identifiedError: output.debug.error,
-          explanation: output.debug.explanation,
+          identifiedError: output.execution_analysis.error,
+          explanation: output.execution_analysis.explanation,
           correctedCode: output.fixed_code,
           tips: output.language_info.tips,
         }, { merge: true });
@@ -145,11 +143,29 @@ export default function SyntaxSensePage() {
     }
   };
 
+  const handleDownloadResult = () => {
+    if (!result) return;
+    const dataStr = JSON.stringify(result, null, 4);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `syntaxsense_analysis_${new Date().getTime()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    
+    toast({
+      title: "Workspace Exported",
+      description: "Your analysis result has been saved as a JSON file.",
+    });
+  };
+
   const loadSession = (session: any) => {
     setLanguage(session.language);
     setCode(session.submittedCode);
     setError(session.submittedError);
-    // Reconstruct a result object to show in UI
     setResult({
       language_info: {
         language: session.language,
@@ -158,7 +174,7 @@ export default function SyntaxSensePage() {
         tips: session.tips || [],
         example: ""
       },
-      debug: {
+      execution_analysis: {
         error: session.identifiedError,
         explanation: session.explanation,
         why: "Loaded from history."
@@ -241,7 +257,6 @@ export default function SyntaxSensePage() {
               </div>
             )}
 
-            {/* History Trigger */}
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="outline" className="w-full justify-start gap-2 border-white/5 bg-white/5 hover:bg-white/10 text-white/60 text-xs">
@@ -324,7 +339,7 @@ export default function SyntaxSensePage() {
                 </div>
              </div>
              
-             <div className="flex-1 min-h-0 flex flex-col gap-4">
+             <div className="flex-1 min-0 flex flex-col gap-4">
                 <Textarea
                   placeholder="// Paste your problematic code here..."
                   className="flex-1 font-code bg-white/[0.03] border-white/10 text-white focus:ring-accent resize-none p-6 text-sm leading-relaxed rounded-b-xl focus-visible:ring-1"
@@ -365,12 +380,24 @@ export default function SyntaxSensePage() {
           {/* RIGHT PANEL: Output */}
           <aside className="xl:col-span-4 flex flex-col gap-4 overflow-y-auto pr-2 custom-scrollbar">
             
-            {/* Run Output (Terminal Style) */}
             <div className="space-y-2">
-              <h2 className="text-[10px] font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
-                <Terminal className="w-3.5 h-3.5" />
-                Run Output
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-[10px] font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
+                  <Terminal className="w-3.5 h-3.5" />
+                  Run Output
+                </h2>
+                {result && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-6 text-[9px] text-white/30 hover:text-accent gap-1"
+                    onClick={handleDownloadResult}
+                  >
+                    <Download className="w-3 h-3" />
+                    Export
+                  </Button>
+                )}
+              </div>
               <div className="bg-black/60 border border-white/10 rounded-xl p-4 font-code text-xs min-h-[100px] overflow-hidden">
                 <div className="flex items-center gap-2 text-white/20 mb-2 border-b border-white/5 pb-2">
                   <ChevronRight className="w-3 h-3" />
@@ -404,20 +431,20 @@ export default function SyntaxSensePage() {
                   <CardContent className="pt-5 space-y-4">
                     <div>
                       <h4 className="text-sm font-headline font-bold text-white mb-2 flex items-center gap-2">
-                        {result.debug.error === "No error found" ? (
+                        {result.execution_analysis.error === "No error found" ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                         ) : (
                           <AlertCircle className="w-4 h-4 text-accent" />
                         )}
-                        {result.debug.error}
+                        {result.execution_analysis.error}
                       </h4>
                       <p className="text-xs text-white/70 leading-relaxed">
-                        {result.debug.explanation}
+                        {result.execution_analysis.explanation}
                       </p>
                     </div>
                     <div className="p-3 rounded-lg bg-accent/5 border border-accent/10">
                       <h5 className="text-[9px] font-headline font-bold text-accent uppercase tracking-widest mb-1">Root Cause</h5>
-                      <p className="text-[11px] text-white/50">{result.debug.why}</p>
+                      <p className="text-[11px] text-white/50">{result.execution_analysis.why}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -437,7 +464,6 @@ export default function SyntaxSensePage() {
                   />
                 </div>
 
-                {/* Teacher Note Footer */}
                 <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 flex gap-4 items-start">
                   <div className="p-2 bg-primary/20 rounded-lg shrink-0">
                     <GraduationCap className="w-5 h-5 text-accent" />
@@ -450,12 +476,11 @@ export default function SyntaxSensePage() {
                   </div>
                 </div>
 
-                {/* Changes & Improvements */}
                 {result.changes.length > 0 && (
                   <div className="grid grid-cols-1 gap-4">
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
                       <h4 className="text-[10px] font-headline font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
-                        <ListChecks className="w-3.5 h-3.5" /> Changes Applied
+                        <FileJson className="w-3.5 h-3.5" /> Changes Applied
                       </h4>
                       <ul className="space-y-1.5">
                         {result.changes.map((change, i) => (
