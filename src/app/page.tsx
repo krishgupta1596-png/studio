@@ -127,11 +127,9 @@ export default function SyntaxSensePage() {
       });
       
       const simulatedOutput = [
-        `[${new Date().toLocaleTimeString()}] Logic verification complete.`,
+        `[${new Date().toLocaleTimeString()}] Simulation complete.`,
         output.execution_analysis.status === 'success' ? '\nStandard Output:' : '\nExecution Trace:',
-        output.execution_analysis.status === 'success' 
-          ? '✓ Isolated script logic verified. No runtime exceptions detected.' 
-          : `❌ ${output.execution_analysis.error_type}: ${output.execution_analysis.explanation}`,
+        output.execution_analysis.simulated_stdout || (output.execution_analysis.status === 'success' ? '✓ Code logic verified.' : `❌ ${output.execution_analysis.error_type}: ${output.execution_analysis.explanation}`),
         !output.security_assessment.is_safe ? `\n⚠️ SECURITY WARNING: ${output.security_assessment.issues[0]}` : '',
         '\n[Process exited with status 0]'
       ].filter(Boolean);

@@ -1,7 +1,7 @@
 'use server';
 /**
- * @fileOverview A robust Genkit flow for SyntaxSense to analyze and correct code.
- * Includes security audits and classification of error types.
+ * @fileOverview Refined Genkit flow for SyntaxSense to analyze and correct code.
+ * Implements balanced security auditing and high-fidelity execution simulation.
  */
 
 import {ai} from '@/ai/genkit';
@@ -27,6 +27,7 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
     error_type: z.string().describe('The type of error identified.'),
     explanation: z.string().describe('A simple, beginner-friendly explanation of the error.'),
     why: z.string().describe('An explanation of why this error happened.'),
+    simulated_stdout: z.string().optional().describe('Predicted standard output if the code were run.'),
   }),
   security_assessment: z.object({
     is_safe: z.boolean().describe('Whether the code follows safe coding practices.'),
@@ -42,12 +43,12 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
 export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
 
 /**
- * A specialized tool for deep cybersecurity analysis of code snippets.
+ * A balanced cybersecurity tool that blocks dangerous operations while allowing normal code.
  */
 const cybersecurityAuditTool = ai.defineTool(
   {
     name: 'cybersecurityAudit',
-    description: 'Analyzes code for file access, system commands, and unsafe imports.',
+    description: 'Analyzes code for high-risk operations while allowing standard beginner logic.',
     inputSchema: z.object({ code: z.string(), language: z.string() }),
     outputSchema: z.object({
       safe: z.boolean(),
@@ -58,18 +59,21 @@ const cybersecurityAuditTool = ai.defineTool(
   async (input) => {
     const findings: string[] = [];
     const code = input.code;
-    const lang = input.language.toLowerCase();
 
-    // Basic heuristic checks for common unsafe patterns
+    // Targeted patterns for dangerous operations
     const unsafePatterns = [
-      { pattern: /rm\s+-rf/i, message: "Dangerous system command 'rm -rf' detected." },
-      { pattern: /child_process|spawn|exec/i, message: "Node.js process execution detected." },
-      { pattern: /os\.system|subprocess/i, message: "Python system command execution detected." },
-      { pattern: /__import__|importlib/i, message: "Dynamic import detected." },
-      { pattern: /eval\(|exec\(/i, message: "Dangerous dynamic code execution (eval/exec) detected." },
-      { pattern: /fs\.readFile|fs\.writeFile/i, message: "Direct file system access detected." },
-      { pattern: /open\(|read\(|write\(/i, message: "Potential file I/O operations detected." },
-      { pattern: /chmod|chown/i, message: "System permission modification detected." },
+      // Dangerous module imports (Python/JS)
+      { pattern: /\b(import|from)\s+(os|sys|subprocess|shutil|socket|pty|platform|inspect|gc)\b/i, message: "Restricted module import detected (e.g., os, sys, subprocess)." },
+      // Unsafe dynamic execution
+      { pattern: /\b(eval|exec|__import__|compile)\b\s*\(/i, message: "Unsafe dynamic code execution (eval/exec) detected." },
+      // System command injection
+      { pattern: /\.(system|popen|spawn|run|call|check_call|check_output)\b\s*\(/i, message: "System command execution attempt detected." },
+      // Node.js specific dangerous access
+      { pattern: /\b(child_process|fs|net|cluster)\b\./i, message: "Node.js core system module access detected." },
+      // Obvious destructive shell commands
+      { pattern: /rm\s+-rf|chmod\s|chown\s|mkfs|dd\s+if=/i, message: "Destructive system command pattern detected." },
+      // Attempting to access sensitive paths
+      { pattern: /\/(etc|var|root|bin|usr\/bin|proc|dev)\//i, message: "Attempted access to restricted system paths." },
     ];
 
     unsafePatterns.forEach(({ pattern, message }) => {
@@ -82,8 +86,8 @@ const cybersecurityAuditTool = ai.defineTool(
       safe: findings.length === 0,
       findings,
       reason: findings.length > 0 
-        ? `Found ${findings.length} security concern(s).` 
-        : "No immediate security vulnerabilities detected by heuristic scan."
+        ? `Identified ${findings.length} security concern(s). Normal logic like 'math' or 'random' is allowed, but system-level access is restricted.` 
+        : "No high-risk security vulnerabilities detected."
     };
   }
 );
@@ -101,31 +105,31 @@ const analyzeAndCorrectCodePrompt = ai.definePrompt({
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
   prompt: `You are an expert multi-language coding assistant and cybersecurity analyzer.
 
-Analyze the given code for syntax errors, runtime issues, and security vulnerabilities.
+Task:
+1. Analyze the provided code for syntax, logic, and security.
+2. Use the cybersecurityAudit tool to check for high-risk operations.
+3. If the code is meant to be "RUN", simulate its execution in a safe, isolated virtual environment.
 
-Security Audit Protocol:
-1. Use the cybersecurityAudit tool to check for immediate dangerous patterns (file access, system commands, unsafe imports).
-2. Incorporate the tool's findings into your final security_assessment.
-3. Flag unsafe system calls, dangerous imports, or hardcoded secrets.
-4. Check for common security pitfalls like unsanitized input or SQL patterns.
+Simulation Constraints:
+- Timeout: Assume a maximum execution time of 5 seconds.
+- Memory: Assume a limit of 128MB.
+- Output: Limit standard output to 2000 characters.
+- If the code contains an infinite loop, flag it as a "runtime_error" and explain why.
 
-Output Classification:
-- Mark as "compile_error" if the code won't run due to syntax.
-- Mark as "runtime_error" if it crashes during execution.
-- Mark as "success" if logic is sound but can be improved.
+Security Rules:
+- DO NOT block standard imports like 'math', 'random', 'datetime', 'json', or 'collections'.
+- ONLY block truly dangerous system-level operations identified by the audit tool.
 
-Rules:
-- Keep explanations simple and structured.
-- Return ONLY valid JSON.
+Output Format:
+- Return valid JSON with clear, beginner-friendly explanations.
+- If the user provided an error, explain its root cause.
+- If no error is provided, verify logic and suggest improvements.
 
 Language: {{{language}}}
 Code:
 {{{code}}}
 
-Execution Output:
-{{{output}}}
-
-Execution Error:
+Execution Context:
 {{{error}}}`,
 });
 
