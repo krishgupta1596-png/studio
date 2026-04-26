@@ -12,12 +12,9 @@ import {
   AlertCircle, 
   CheckCircle2, 
   Info, 
-  Lightbulb, 
   Loader2, 
-  PlayCircle, 
   Terminal, 
   Zap, 
-  BookOpen, 
   Languages, 
   Wand2, 
   GraduationCap,
@@ -147,17 +144,17 @@ export default function SyntaxSensePage() {
                     <CardContent className="pt-6 space-y-6">
                       <div>
                         <Badge variant="outline" className="mb-2 bg-accent/10 border-accent/20 text-accent">
-                          {result.languageInfo.language}
+                          {result.language_info.language}
                         </Badge>
                         <p className="text-xs text-white/70 leading-relaxed italic">
-                          "{result.languageInfo.shortDescription}"
+                          "{result.language_info.description}"
                         </p>
                       </div>
 
                       <div className="space-y-2">
                         <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Common Pitfalls</h4>
                         <ul className="space-y-2">
-                          {result.languageInfo.commonErrors.map((err, i) => (
+                          {result.language_info.common_errors.map((err, i) => (
                             <li key={i} className="text-xs text-white/80 flex gap-2">
                               <span className="text-red-400">•</span> {err}
                             </li>
@@ -168,7 +165,7 @@ export default function SyntaxSensePage() {
                       <div className="space-y-2">
                         <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Pro Tips</h4>
                         <ul className="space-y-2">
-                          {result.languageInfo.basicTips.map((tip, i) => (
+                          {result.language_info.tips.map((tip, i) => (
                             <li key={i} className="text-xs text-white/80 flex gap-2">
                               <span className="text-emerald-400">✔</span> {tip}
                             </li>
@@ -179,7 +176,7 @@ export default function SyntaxSensePage() {
                       <div className="space-y-2">
                         <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Healthy Code Example</h4>
                         <pre className="p-3 bg-black/40 rounded border border-white/5 text-[10px] font-code text-blue-200">
-                          {result.languageInfo.exampleSnippet}
+                          {result.language_info.example}
                         </pre>
                       </div>
                     </CardContent>
@@ -192,7 +189,7 @@ export default function SyntaxSensePage() {
                   <Card className="bg-white/5 border-white/10 overflow-hidden">
                     <CardHeader className="bg-white/5 border-b border-white/5 py-4">
                       <CardTitle className="text-xs font-headline flex items-center gap-2 text-white/90">
-                        {result.debugInfo.identifiedError === "No error found" ? (
+                        {result.debug.error === "No error found" ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                         ) : (
                           <AlertCircle className="w-4 h-4 text-accent" />
@@ -202,14 +199,14 @@ export default function SyntaxSensePage() {
                     </CardHeader>
                     <CardContent className="pt-6 space-y-4">
                       <h3 className="text-lg font-headline font-bold text-white">
-                        {result.debugInfo.identifiedError}
+                        {result.debug.error}
                       </h3>
                       <div className="flex gap-4 p-4 rounded-xl bg-accent/5 border border-accent/10">
                         <Info className="w-5 h-5 text-accent shrink-0" />
                         <div className="space-y-2">
-                          <p className="text-sm text-white/90">{result.debugInfo.explanation}</p>
+                          <p className="text-sm text-white/90">{result.debug.explanation}</p>
                           <p className="text-xs text-white/50 border-t border-white/10 pt-2">
-                            <span className="text-accent font-bold">Root Cause:</span> {result.debugInfo.whyItHappened}
+                            <span className="text-accent font-bold">Root Cause:</span> {result.debug.why}
                           </p>
                         </div>
                       </div>
@@ -224,7 +221,7 @@ export default function SyntaxSensePage() {
                       </h4>
                     </div>
                     <CodeBlock 
-                      code={result.correctedCode} 
+                      code={result.fixed_code} 
                       language={language.toLowerCase()} 
                     />
                   </div>
@@ -236,7 +233,7 @@ export default function SyntaxSensePage() {
                         <ListChecks className="w-3 h-3 text-emerald-400" /> Changes Made
                       </h4>
                       <ul className="space-y-1.5">
-                        {result.changesMade.map((change, i) => (
+                        {result.changes.map((change, i) => (
                           <li key={i} className="text-xs text-white/70 leading-tight">• {change}</li>
                         ))}
                       </ul>
@@ -246,7 +243,7 @@ export default function SyntaxSensePage() {
                         <Sparkles className="w-3 h-3 text-accent" /> Extra Improvements
                       </h4>
                       <ul className="space-y-1.5">
-                        {result.extraImprovements.map((imp, i) => (
+                        {result.improvements.map((imp, i) => (
                           <li key={i} className="text-xs text-white/70 leading-tight">• {imp}</li>
                         ))}
                       </ul>
@@ -261,7 +258,7 @@ export default function SyntaxSensePage() {
                     <div>
                       <h4 className="text-xs font-headline font-bold text-white uppercase tracking-wider">Teacher's Note</h4>
                       <p className="text-sm text-white/80 italic leading-relaxed">
-                        "{result.learningTip}"
+                        "{result.learning_tip}"
                       </p>
                     </div>
                   </div>

@@ -22,25 +22,25 @@ const AnalyzeAndCorrectCodeInputSchema = z.object({
 export type AnalyzeAndCorrectCodeInput = z.infer<typeof AnalyzeAndCorrectCodeInputSchema>;
 
 /**
- * Defines the detailed output schema for the analyzeAndCorrectCode flow.
+ * Defines the detailed output schema for the analyzeAndCorrectCode flow using snake_case.
  */
 const AnalyzeAndCorrectCodeOutputSchema = z.object({
-  languageInfo: z.object({
+  language_info: z.object({
     language: z.string().describe('The name of the language.'),
-    shortDescription: z.string().describe('A 1-sentence description of the language.'),
-    commonErrors: z.array(z.string()).describe('3-5 common errors in this language.'),
-    basicTips: z.array(z.string()).describe('3-5 basic tips for beginners in this language.'),
-    exampleSnippet: z.string().describe('A very short, correct example snippet.'),
+    description: z.string().describe('A simple description of the language.'),
+    common_errors: z.array(z.string()).describe('Common errors in this language.'),
+    tips: z.array(z.string()).describe('Basic tips for beginners.'),
+    example: z.string().describe('A correct example snippet.'),
   }),
-  debugInfo: z.object({
-    identifiedError: z.string().describe('A clear identification of the error.'),
+  debug: z.object({
+    error: z.string().describe('A clear identification of the error.'),
     explanation: z.string().describe('A simple, beginner-friendly explanation.'),
-    whyItHappened: z.string().describe('An explanation of why this error happened.'),
+    why: z.string().describe('An explanation of why this error happened.'),
   }),
-  correctedCode: z.string().describe('The full corrected version of the code.'),
-  changesMade: z.array(z.string()).describe('List of specific changes made to fix the code.'),
-  extraImprovements: z.array(z.string()).describe('Suggested better practices.'),
-  learningTip: z.string().describe('A simple beginner-friendly advice related to this specific problem.'),
+  fixed_code: z.string().describe('The full corrected version of the code.'),
+  changes: z.array(z.string()).describe('List of specific changes made to fix the code.'),
+  improvements: z.array(z.string()).describe('Suggested better practices.'),
+  learning_tip: z.string().describe('A simple beginner-friendly advice related to this specific problem.'),
 });
 export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
 
@@ -60,28 +60,41 @@ const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert AI programming tutor and debugger helping beginners.
-Your goal is to analyze the user's code and error, then provide a highly structured, clear, and helpful response.
+  prompt: `You are an AI coding debugger and assistant.
 
-Analyze the given code and error carefully. Your response should always be structured as a JSON object matching the defined schema.
+Analyze the given code and error.
 
-Rules for your response:
-- "languageInfo": Provide context about the language used.
-- "debugInfo": Explain the current problem simply.
-- "correctedCode": Provide the full corrected version.
-- "changesMade": List every specific change you made.
-- "extraImprovements": Suggest 1-2 ways to make the code even better (e.g., naming conventions, efficiency).
-- "learningTip": A final encouraging piece of advice to help the user learn.
-- Keep explanations simple and avoid complex jargon.
-- If no error is found, set "identifiedError" to "No error found" and provide improvements.
+Return your response in JSON format so it can be saved into separate files.
 
-Input to analyze:
+Format:
+{
+  "language_info": {
+    "language": "",
+    "description": "",
+    "common_errors": [],
+    "tips": [],
+    "example": ""
+  },
+  "debug": {
+    "error": "",
+    "explanation": "",
+    "why": ""
+  },
+  "fixed_code": "",
+  "changes": [],
+  "improvements": [],
+  "learning_tip": ""
+}
+
+Rules:
+- Keep explanations simple and beginner-friendly
+- Do not add extra text outside JSON
+- Make sure JSON is valid
+- If no error, write "No error found"
+
 Language: {{{language}}}
-Code:
-{{{code}}}
-
-Error:
-{{{error}}}`,
+Code: {{{code}}}
+Error: {{{error}}}`,
 });
 
 /**
