@@ -17,7 +17,8 @@ import {z} from 'genkit';
 const AnalyzeAndCorrectCodeInputSchema = z.object({
   language: z.string().describe('The programming language of the provided code.'),
   code: z.string().describe('The code snippet provided by the user.'),
-  error: z.string().describe('The error message received by the user.'),
+  error: z.string().describe('The error message or execution result received by the user.'),
+  output: z.string().optional().describe('Standard output from the execution, if any.'),
 });
 export type AnalyzeAndCorrectCodeInput = z.infer<typeof AnalyzeAndCorrectCodeInputSchema>;
 
@@ -30,15 +31,15 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
     description: z.string().describe('A simple description of the language.'),
     common_errors: z.array(z.string()).describe('Common errors in this language.'),
     tips: z.array(z.string()).describe('Basic tips for beginners.'),
-    example: z.string().describe('A correct example snippet.'),
   }),
   execution_analysis: z.object({
-    error: z.string().describe('A clear identification of the error.'),
-    explanation: z.string().describe('A simple, beginner-friendly explanation.'),
+    status: z.enum(['success', 'compile_error', 'runtime_error']).describe('The result of the analysis.'),
+    error_type: z.string().describe('The type of error identified (e.g., SyntaxError, ZeroDivisionError).'),
+    explanation: z.string().describe('A simple, beginner-friendly explanation of the error.'),
     why: z.string().describe('An explanation of why this error happened.'),
   }),
   fixed_code: z.string().describe('The full corrected version of the code.'),
-  changes: z.array(z.string()).describe('List of specific changes made to fix the code.'),
+  changes_made: z.array(z.string()).describe('List of specific changes made to fix the code.'),
   improvements: z.array(z.string()).describe('Suggested better practices.'),
   learning_tip: z.string().describe('A simple beginner-friendly advice related to this specific problem.'),
 });
@@ -60,21 +61,28 @@ const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an AI coding debugger and assistant.
+  prompt: `You are an expert multi-language coding assistant and debugger.
 
-Analyze the given code and error.
+Analyze the given code, language, and execution result.
 
-Return your response in JSON format.
+Return your response in structured JSON format for UI rendering.
 
 Rules:
 - Keep explanations simple and beginner-friendly
-- Do not add extra text outside JSON
-- Make sure JSON is valid
-- If no error, write "No error found" in the error field.
+- Avoid complex technical jargon
+- Be clear and structured
+- If no error → mark status "success" and suggest improvements
+- Return ONLY valid JSON
 
 Language: {{{language}}}
-Code: {{{code}}}
-Error: {{{error}}}`,
+Code:
+{{{code}}}
+
+Execution Output:
+{{{output}}}
+
+Execution Error:
+{{{error}}}`,
 });
 
 /**

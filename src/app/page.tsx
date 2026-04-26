@@ -19,13 +19,13 @@ import {
   Languages, 
   Wand2, 
   GraduationCap,
-  ListChecks,
   ChevronRight,
   History,
   SearchCode,
   Clock,
   Download,
-  FileJson
+  FileJson,
+  Bug
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -85,7 +85,8 @@ export default function SyntaxSensePage() {
       const output = await analyzeAndCorrectCode({
         language,
         code,
-        error: error || 'No specific error message provided.'
+        error: error || 'No specific error message provided.',
+        output: '' // Standard output is empty by default in this simulation
       });
       setResult(output);
 
@@ -100,7 +101,7 @@ export default function SyntaxSensePage() {
           language: language,
           submittedCode: code,
           submittedError: error || 'No specific error',
-          identifiedError: output.execution_analysis.error,
+          identifiedError: output.execution_analysis.error_type,
           explanation: output.execution_analysis.explanation,
           correctedCode: output.fixed_code,
           tips: output.language_info.tips,
@@ -172,15 +173,15 @@ export default function SyntaxSensePage() {
         description: "Historical session loaded.",
         common_errors: [],
         tips: session.tips || [],
-        example: ""
       },
       execution_analysis: {
-        error: session.identifiedError,
+        status: 'runtime_error',
+        error_type: session.identifiedError,
         explanation: session.explanation,
         why: "Loaded from history."
       },
       fixed_code: session.correctedCode,
-      changes: [],
+      changes_made: [],
       improvements: [],
       learning_tip: "Reviewing a previous session can help reinforce what you've learned."
     });
@@ -239,17 +240,6 @@ export default function SyntaxSensePage() {
                     ))}
                   </ul>
                 </div>
-
-                {result.language_info.example && (
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Best Practice Example</h3>
-                    <div className="rounded-xl overflow-hidden border border-white/10">
-                      <pre className="p-4 bg-black/40 text-[10px] font-code text-blue-200/80 leading-relaxed">
-                        {result.language_info.example}
-                      </pre>
-                    </div>
-                  </div>
-                )}
               </div>
             ) : (
               <div className="h-40 border-2 border-dashed border-white/5 rounded-2xl flex items-center justify-center p-6 text-center">
@@ -423,20 +413,28 @@ export default function SyntaxSensePage() {
                 {/* AI Debug Explanation */}
                 <Card className="bg-white/5 border-white/10 shadow-none">
                   <CardHeader className="py-3 border-b border-white/5 bg-white/5">
-                    <CardTitle className="text-[10px] font-headline flex items-center gap-2 text-accent uppercase tracking-widest">
-                      <Info className="w-3.5 h-3.5" />
-                      AI Debug Analysis
-                    </CardTitle>
+                    <div className="flex justify-between items-center">
+                      <CardTitle className="text-[10px] font-headline flex items-center gap-2 text-accent uppercase tracking-widest">
+                        <Bug className="w-3.5 h-3.5" />
+                        AI Debug Analysis
+                      </CardTitle>
+                      <Badge variant="outline" className={cn(
+                        "text-[9px] uppercase tracking-tighter",
+                        result.execution_analysis.status === 'success' ? "text-emerald-400 border-emerald-400/20" : "text-accent border-accent/20"
+                      )}>
+                        {result.execution_analysis.status.replace('_', ' ')}
+                      </Badge>
+                    </div>
                   </CardHeader>
                   <CardContent className="pt-5 space-y-4">
                     <div>
                       <h4 className="text-sm font-headline font-bold text-white mb-2 flex items-center gap-2">
-                        {result.execution_analysis.error === "No error found" ? (
+                        {result.execution_analysis.status === "success" ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                         ) : (
                           <AlertCircle className="w-4 h-4 text-accent" />
                         )}
-                        {result.execution_analysis.error}
+                        {result.execution_analysis.error_type}
                       </h4>
                       <p className="text-xs text-white/70 leading-relaxed">
                         {result.execution_analysis.explanation}
@@ -476,14 +474,14 @@ export default function SyntaxSensePage() {
                   </div>
                 </div>
 
-                {result.changes.length > 0 && (
+                {result.changes_made.length > 0 && (
                   <div className="grid grid-cols-1 gap-4">
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
                       <h4 className="text-[10px] font-headline font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
                         <FileJson className="w-3.5 h-3.5" /> Changes Applied
                       </h4>
                       <ul className="space-y-1.5">
-                        {result.changes.map((change, i) => (
+                        {result.changes_made.map((change, i) => (
                           <li key={i} className="text-xs text-white/60 flex items-start gap-2">
                             <span className="text-emerald-400 mt-1">•</span>
                             {change}
@@ -512,7 +510,7 @@ export default function SyntaxSensePage() {
 
       <footer className="py-4 border-t border-white/5 bg-black/20 shrink-0">
         <div className="max-w-[1800px] mx-auto px-6 flex justify-between items-center text-white/30 text-[10px] font-medium uppercase tracking-widest">
-          <p>© 2024 SyntaxSense // Advanced AI Debugging Workspace</p>
+          <p>© 2024 SyntaxSense // Expert Multi-Language Coding Assistant</p>
           <div className="flex gap-6">
             <a href="#" className="hover:text-accent transition-colors">Documentation</a>
             <a href="#" className="hover:text-accent transition-colors">Privacy</a>
@@ -539,7 +537,7 @@ export default function SyntaxSensePage() {
               <p className="text-white/40 text-xs mt-3 leading-relaxed">
                 {isDetecting 
                   ? 'Analyzing syntax patterns and keyword signatures...' 
-                  : 'Cross-referencing syntax patterns, runtime models, and community best practices.'}
+                  : 'Performing expert cross-referencing and logic deconstruction.'}
               </p>
             </div>
           </div>
