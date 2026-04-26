@@ -23,7 +23,7 @@
     --border: 0 0% 15%;
     --input: 0 0% 15%;
     --ring: 212 100% 48%;
-    --radius: 0.25rem;
+    --radius: 0rem;
   }
   .dark {
     --background: 0 0% 7%;
@@ -42,8 +42,8 @@
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62% 30%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 18%;
+    --border: 0 0% 18%;
+    --input: 0 0% 15%;
     --ring: 212 100% 48%;
   }
 }
@@ -53,13 +53,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-body antialiased;
-  }
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-headline font-semibold;
-  }
-  code, pre {
-    @apply font-code;
+    @apply bg-[#1e1e1e] text-[#d4d4d4] font-body antialiased;
   }
 }
 
@@ -77,8 +71,8 @@
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.2);
   }
-  
-  .vscode-shadow {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
-  }
+}
+
+.font-code {
+  font-family: 'JetBrains Mono', monospace;
 }
