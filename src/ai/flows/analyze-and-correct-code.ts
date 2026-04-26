@@ -1,7 +1,7 @@
 'use server';
 /**
  * @fileOverview A Genkit flow for SyntaxSense to analyze user-provided code and error messages,
- * providing clear error identification, simple explanations, corrected code, and practical tips.
+ * providing detailed language context, structured debugging, corrected code, and learning tips.
  *
  * - analyzeAndCorrectCode - A function that handles the code analysis and correction process.
  * - AnalyzeAndCorrectCodeInput - The input type for the analyzeAndCorrectCode function.
@@ -13,7 +13,6 @@ import {z} from 'genkit';
 
 /**
  * Defines the input schema for the analyzeAndCorrectCode flow.
- * It includes the programming language, the code snippet, and the error message.
  */
 const AnalyzeAndCorrectCodeInputSchema = z.object({
   language: z.string().describe('The programming language of the provided code.'),
@@ -23,31 +22,30 @@ const AnalyzeAndCorrectCodeInputSchema = z.object({
 export type AnalyzeAndCorrectCodeInput = z.infer<typeof AnalyzeAndCorrectCodeInputSchema>;
 
 /**
- * Defines the output schema for the analyzeAndCorrectCode flow.
- * It includes the identified error, a simple explanation, why it happened,
- * the corrected code, and 1-2 tips to avoid the mistake.
+ * Defines the detailed output schema for the analyzeAndCorrectCode flow.
  */
 const AnalyzeAndCorrectCodeOutputSchema = z.object({
-  identifiedError: z.string().describe('A clear identification of the error.'),
-  explanation:
-    z.string().describe('A simple, beginner-friendly explanation of the error.'),
-  whyItHappened:
-    z.string().describe('An explanation of why this error happened.'),
-  correctedCode: z.string().describe('The corrected version of the code.'),
-  tips:
-    z.array(z.string())
-      .min(1)
-      .max(2)
-      .describe('1-2 practical tips to avoid this mistake in the future.'),
+  languageInfo: z.object({
+    language: z.string().describe('The name of the language.'),
+    shortDescription: z.string().describe('A 1-sentence description of the language.'),
+    commonErrors: z.array(z.string()).describe('3-5 common errors in this language.'),
+    basicTips: z.array(z.string()).describe('3-5 basic tips for beginners in this language.'),
+    exampleSnippet: z.string().describe('A very short, correct example snippet.'),
+  }),
+  debugInfo: z.object({
+    identifiedError: z.string().describe('A clear identification of the error.'),
+    explanation: z.string().describe('A simple, beginner-friendly explanation.'),
+    whyItHappened: z.string().describe('An explanation of why this error happened.'),
+  }),
+  correctedCode: z.string().describe('The full corrected version of the code.'),
+  changesMade: z.array(z.string()).describe('List of specific changes made to fix the code.'),
+  extraImprovements: z.array(z.string()).describe('Suggested better practices.'),
+  learningTip: z.string().describe('A simple beginner-friendly advice related to this specific problem.'),
 });
-export type AnalyzeAndCorrectCodeOutput = z.infer<
-  typeof AnalyzeAndCorrectCodeOutputSchema
->;
+export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
 
 /**
  * A wrapper function to execute the analyzeAndCorrectCode Genkit flow.
- * @param input - The input containing the code, language, and error message.
- * @returns A promise that resolves to the analysis and correction output.
  */
 export async function analyzeAndCorrectCode(
   input: AnalyzeAndCorrectCodeInput
@@ -57,37 +55,30 @@ export async function analyzeAndCorrectCode(
 
 /**
  * Defines the prompt for the code analysis and correction.
- * It instructs the AI to act as a beginner programming tutor,
- * providing a structured JSON response based on the input.
  */
 const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert programming tutor helping beginners.
-Your goal is to analyze the user's code and error, then provide a clear, simple, and helpful response.
+  prompt: `You are an expert AI programming tutor and debugger helping beginners.
+Your goal is to analyze the user's code and error, then provide a highly structured, clear, and helpful response.
 
-Analyze the given code and error carefully. Your response should always be structured as a JSON object with the following fields:
-- "identifiedError": A clear identification of the error.
-- "explanation": Explain the error in very simple language (like teaching a beginner).
-- "whyItHappened": Explain WHY this error happened, focusing on its root cause.
-- "correctedCode": Provide the corrected version of the code. If the code is correct, output the original code here.
-- "tips": A list containing 1 or 2 tips to avoid this mistake in the future.
+Analyze the given code and error carefully. Your response should always be structured as a JSON object matching the defined schema.
 
 Rules for your response:
-- Keep explanations short and easy to understand.
-- Avoid technical jargon as much as possible.
-- Be friendly and helpful in your tone.
-- If the code is correct and no error is found, set "identifiedError" to "No error found" and provide a positive explanation, and set "correctedCode" to the original code.
+- "languageInfo": Provide context about the language used.
+- "debugInfo": Explain the current problem simply.
+- "correctedCode": Provide the full corrected version.
+- "changesMade": List every specific change you made.
+- "extraImprovements": Suggest 1-2 ways to make the code even better (e.g., naming conventions, efficiency).
+- "learningTip": A final encouraging piece of advice to help the user learn.
+- Keep explanations simple and avoid complex jargon.
+- If no error is found, set "identifiedError" to "No error found" and provide improvements.
 
-Here is the information you need to analyze:
-
+Input to analyze:
 Language: {{{language}}}
-
 Code:
-\`\`\`{{{language}}}
 {{{code}}}
-\`\`\`
 
 Error:
 {{{error}}}`,
@@ -95,7 +86,6 @@ Error:
 
 /**
  * Defines the Genkit flow for analyzing and correcting code.
- * It takes the input, calls the AI prompt, and returns the structured output.
  */
 const analyzeAndCorrectCodeFlow = ai.defineFlow(
   {
