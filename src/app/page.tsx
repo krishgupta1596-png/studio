@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState } from 'react';
@@ -19,10 +20,13 @@ import {
   Wand2, 
   GraduationCap,
   ListChecks,
-  Sparkles
+  Sparkles,
+  ChevronRight,
+  History
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const LANGUAGES = [
   'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'Ruby', 'Go', 'PHP', 'Swift'
@@ -53,257 +57,312 @@ export default function SyntaxSensePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background selection:bg-accent/30">
+    <div className="min-h-screen flex flex-col bg-background selection:bg-accent/30 text-foreground">
       <Navbar />
 
-      <main className="flex-1 max-w-[1600px] mx-auto w-full p-4 lg:p-8">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
+      <main className="flex-1 max-w-[1800px] mx-auto w-full p-4 lg:p-6 overflow-hidden h-[calc(100vh-64px)]">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full">
           
-          {/* Left Column: Input (Col 1-4) */}
-          <div className="xl:col-span-4 space-y-6">
-            <div className="space-y-2">
-              <h1 className="text-3xl font-headline font-bold text-white leading-tight">
-                Debug smarter, <span className="text-accent italic">not harder.</span>
-              </h1>
-              <p className="text-white/60 text-sm max-w-md">
-                Paste your code and error below. Our AI tutor will break down the issue and help you learn.
-              </p>
+          {/* LEFT PANEL: Language Info (Col 1-2.5) */}
+          <aside className="xl:col-span-3 space-y-4 overflow-y-auto pr-2 custom-scrollbar">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
+                <Languages className="w-4 h-4" />
+                Language Context
+              </h2>
+              {result && (
+                <Badge variant="outline" className="bg-accent/10 border-accent/20 text-accent">
+                  {result.language_info.language}
+                </Badge>
+              )}
             </div>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="language-select" className="text-xs font-headline uppercase tracking-wider text-white/40">Programming Language</Label>
-                <Select value={language} onValueChange={setLanguage}>
-                  <SelectTrigger id="language-select" className="bg-white/5 border-white/10 text-white h-11">
-                    <SelectValue placeholder="Select Language" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-card border-white/10 text-white">
-                    {LANGUAGES.map((lang) => (
-                      <SelectItem key={lang} value={lang}>{lang}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="code-input" className="text-xs font-headline uppercase tracking-wider text-white/40">Your Code</Label>
-                <Textarea
-                  id="code-input"
-                  placeholder="Paste code here..."
-                  className="min-h-[300px] font-code bg-white/5 border-white/10 text-white focus:ring-accent resize-none p-4"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="error-input" className="text-xs font-headline uppercase tracking-wider text-white/40">Error Message (Optional)</Label>
-                <Textarea
-                  id="error-input"
-                  placeholder="Paste error message here..."
-                  className="min-h-[100px] font-code bg-white/5 border-white/10 text-white focus:ring-accent resize-none"
-                  value={error}
-                  onChange={(e) => setError(e.target.value)}
-                />
-              </div>
-
-              <Button 
-                onClick={handleAnalyze} 
-                disabled={isAnalyzing || !code.trim()}
-                className="w-full h-12 text-md font-headline font-bold bg-primary hover:bg-primary/80 text-white rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-[0.98]"
-              >
-                {isAnalyzing ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    Get Tutored
-                    <Zap className="ml-2 h-4 w-4 fill-accent text-accent" />
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {/* Right Column: Output Workspace (Col 5-12) */}
-          <div className="xl:col-span-8 relative min-h-[600px]">
             {result ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in slide-in-from-right-4 duration-500">
-                
-                {/* Language Info Panel (Left side of output area) */}
-                <div className="lg:col-span-4 space-y-6">
-                  <Card className="bg-white/5 border-white/10">
-                    <CardHeader className="py-4 border-b border-white/5">
-                      <CardTitle className="text-xs font-headline flex items-center gap-2 text-accent uppercase tracking-widest">
-                        <Languages className="w-4 h-4" />
-                        Language Info
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-6 space-y-6">
-                      <div>
-                        <Badge variant="outline" className="mb-2 bg-accent/10 border-accent/20 text-accent">
-                          {result.language_info.language}
-                        </Badge>
-                        <p className="text-xs text-white/70 leading-relaxed italic">
-                          "{result.language_info.description}"
-                        </p>
-                      </div>
-
-                      <div className="space-y-2">
-                        <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Common Pitfalls</h4>
-                        <ul className="space-y-2">
-                          {result.language_info.common_errors.map((err, i) => (
-                            <li key={i} className="text-xs text-white/80 flex gap-2">
-                              <span className="text-red-400">•</span> {err}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="space-y-2">
-                        <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Pro Tips</h4>
-                        <ul className="space-y-2">
-                          {result.language_info.tips.map((tip, i) => (
-                            <li key={i} className="text-xs text-white/80 flex gap-2">
-                              <span className="text-emerald-400">✔</span> {tip}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="space-y-2">
-                        <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40">Healthy Code Example</h4>
-                        <pre className="p-3 bg-black/40 rounded border border-white/5 text-[10px] font-code text-blue-200">
-                          {result.language_info.example}
-                        </pre>
-                      </div>
-                    </CardContent>
-                  </Card>
+              <div className="space-y-6 animate-in fade-in slide-in-from-left-4 duration-500">
+                <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                  <h3 className="text-xs font-headline font-bold text-white uppercase tracking-wider">Description</h3>
+                  <p className="text-xs text-white/60 leading-relaxed italic">
+                    "{result.language_info.description}"
+                  </p>
                 </div>
 
-                {/* Debug & Fix Panel (Right side of output area) */}
-                <div className="lg:col-span-8 space-y-6">
-                  {/* Debug Window */}
-                  <Card className="bg-white/5 border-white/10 overflow-hidden">
-                    <CardHeader className="bg-white/5 border-b border-white/5 py-4">
-                      <CardTitle className="text-xs font-headline flex items-center gap-2 text-white/90">
-                        {result.debug.error === "No error found" ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        ) : (
-                          <AlertCircle className="w-4 h-4 text-accent" />
-                        )}
-                        Debug Window
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-6 space-y-4">
-                      <h3 className="text-lg font-headline font-bold text-white">
-                        {result.debug.error}
-                      </h3>
-                      <div className="flex gap-4 p-4 rounded-xl bg-accent/5 border border-accent/10">
-                        <Info className="w-5 h-5 text-accent shrink-0" />
-                        <div className="space-y-2">
-                          <p className="text-sm text-white/90">{result.debug.explanation}</p>
-                          <p className="text-xs text-white/50 border-t border-white/10 pt-2">
-                            <span className="text-accent font-bold">Root Cause:</span> {result.debug.why}
-                          </p>
-                        </div>
+                <div className="space-y-3">
+                  <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Common Pitfalls</h3>
+                  <div className="space-y-2">
+                    {result.language_info.common_errors.map((err, i) => (
+                      <div key={i} className="flex gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/10 text-xs text-white/80">
+                        <span className="text-destructive font-bold">!</span>
+                        {err}
                       </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Fix & Changes */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-headline uppercase tracking-wider text-white/40 flex items-center gap-2">
-                        <Wand2 className="w-3 h-3" /> The Fixed Code
-                      </h4>
-                    </div>
-                    <CodeBlock 
-                      code={result.fixed_code} 
-                      language={language.toLowerCase()} 
-                    />
+                    ))}
                   </div>
+                </div>
 
-                  {/* Changes & Improvements Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
-                      <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40 flex items-center gap-2">
-                        <ListChecks className="w-3 h-3 text-emerald-400" /> Changes Made
-                      </h4>
-                      <ul className="space-y-1.5">
-                        {result.changes.map((change, i) => (
-                          <li key={i} className="text-xs text-white/70 leading-tight">• {change}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
-                      <h4 className="text-[10px] font-headline uppercase tracking-wider text-white/40 flex items-center gap-2">
-                        <Sparkles className="w-3 h-3 text-accent" /> Extra Improvements
-                      </h4>
-                      <ul className="space-y-1.5">
-                        {result.improvements.map((imp, i) => (
-                          <li key={i} className="text-xs text-white/70 leading-tight">• {imp}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
+                <div className="space-y-3">
+                  <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Beginner Tips</h3>
+                  <ul className="space-y-2">
+                    {result.language_info.tips.map((tip, i) => (
+                      <li key={i} className="text-xs text-white/70 flex gap-2 items-start">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                        <span>{tip}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-                  {/* Learning Tip Footer */}
-                  <div className="p-5 rounded-2xl bg-primary/10 border border-primary/20 flex gap-4 items-center">
-                    <div className="p-3 bg-primary/20 rounded-full">
-                      <GraduationCap className="w-6 h-6 text-accent" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-headline font-bold text-white uppercase tracking-wider">Teacher's Note</h4>
-                      <p className="text-sm text-white/80 italic leading-relaxed">
-                        "{result.learning_tip}"
-                      </p>
-                    </div>
+                <div className="space-y-3">
+                  <h3 className="text-xs font-headline font-bold text-white/40 uppercase tracking-wider">Best Practice Example</h3>
+                  <div className="rounded-xl overflow-hidden border border-white/10">
+                    <pre className="p-4 bg-black/40 text-[10px] font-code text-blue-200/80 leading-relaxed">
+                      {result.language_info.example}
+                    </pre>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="h-full border-2 border-dashed border-white/5 rounded-2xl flex flex-col items-center justify-center text-center p-12 bg-white/[0.02]">
-                <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6">
-                  <Terminal className="w-10 h-10 text-white/20" />
+              <div className="h-40 border-2 border-dashed border-white/5 rounded-2xl flex items-center justify-center p-6 text-center">
+                <p className="text-white/20 text-xs">Run analysis to load language-specific insights and tips.</p>
+              </div>
+            )}
+          </aside>
+
+          {/* CENTER PANEL: Code Editor + Buttons (Col 3-7.5) */}
+          <section className="xl:col-span-5 flex flex-col gap-4">
+             <div className="flex items-center justify-between bg-white/5 p-2 rounded-t-xl border-x border-t border-white/10">
+                <div className="flex items-center gap-2">
+                  <Select value={language} onValueChange={setLanguage}>
+                    <SelectTrigger className="w-[140px] h-8 bg-transparent border-none text-white focus:ring-0">
+                      <SelectValue placeholder="Language" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-card border-white/10 text-white">
+                      {LANGUAGES.map((lang) => (
+                        <SelectItem key={lang} value={lang}>{lang}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="h-4 w-px bg-white/10" />
+                  <span className="text-[10px] font-headline text-white/30 uppercase tracking-widest">Editor</span>
                 </div>
-                <h3 className="text-xl font-headline font-bold text-white/40 mb-2">Analysis Workspace</h3>
-                <p className="text-white/20 max-w-sm text-sm">
-                  Ready to debug. Paste your code on the left to see detailed language info, error breakdowns, and optimized fixes.
+                <div className="flex gap-1.5 px-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-red-500/20" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500/20" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/20" />
+                </div>
+             </div>
+             
+             <div className="flex-1 min-h-0 flex flex-col gap-4">
+                <Textarea
+                  placeholder="// Paste your problematic code here..."
+                  className="flex-1 font-code bg-white/[0.03] border-white/10 text-white focus:ring-accent resize-none p-6 text-sm leading-relaxed rounded-b-xl focus-visible:ring-1"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-headline uppercase tracking-widest text-white/30 ml-1">Simulated Error / Console Output</Label>
+                  <Textarea
+                    placeholder="Paste the error message you received (optional)..."
+                    className="h-24 font-code bg-white/[0.03] border-white/10 text-white focus:ring-accent resize-none text-xs"
+                    value={error}
+                    onChange={(e) => setError(e.target.value)}
+                  />
+                </div>
+
+                <Button 
+                  onClick={handleAnalyze} 
+                  disabled={isAnalyzing || !code.trim()}
+                  className="w-full h-14 text-lg font-headline font-bold bg-primary hover:bg-primary/80 text-white rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98]"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                      Deconstructing Logic...
+                    </>
+                  ) : (
+                    <>
+                      Start AI Tutoring
+                      <Zap className="ml-2 h-5 w-5 fill-accent text-accent" />
+                    </>
+                  )}
+                </Button>
+             </div>
+          </section>
+
+          {/* RIGHT PANEL: Output (Col 8-12) */}
+          <aside className="xl:col-span-4 flex flex-col gap-4 overflow-y-auto pr-2 custom-scrollbar">
+            
+            {/* Run Output (Terminal Style) */}
+            <div className="space-y-2">
+              <h2 className="text-[10px] font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
+                <Terminal className="w-3.5 h-3.5" />
+                Run Output
+              </h2>
+              <div className="bg-black/60 border border-white/10 rounded-xl p-4 font-code text-xs min-h-[100px] overflow-hidden">
+                <div className="flex items-center gap-2 text-white/20 mb-2 border-b border-white/5 pb-2">
+                  <ChevronRight className="w-3 h-3" />
+                  <span>bash — syntaxsense-runtime</span>
+                </div>
+                <div className="space-y-1">
+                  {error ? (
+                    <div className="text-red-400">
+                      <span className="text-red-500 font-bold mr-2">ERROR:</span>
+                      {error}
+                    </div>
+                  ) : code ? (
+                    <div className="text-white/40 italic">Waiting for analysis to identify runtime faults...</div>
+                  ) : (
+                    <div className="text-white/20">System idle. Input code to begin.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {result ? (
+              <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500 pb-8">
+                {/* AI Debug Explanation */}
+                <Card className="bg-white/5 border-white/10 shadow-none">
+                  <CardHeader className="py-3 border-b border-white/5 bg-white/5">
+                    <CardTitle className="text-[10px] font-headline flex items-center gap-2 text-accent uppercase tracking-widest">
+                      <Info className="w-3.5 h-3.5" />
+                      AI Debug Analysis
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-5 space-y-4">
+                    <div>
+                      <h4 className="text-sm font-headline font-bold text-white mb-2 flex items-center gap-2">
+                        {result.debug.error === "No error found" ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 text-accent" />
+                        )}
+                        {result.debug.error}
+                      </h4>
+                      <p className="text-xs text-white/70 leading-relaxed">
+                        {result.debug.explanation}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-accent/5 border border-accent/10">
+                      <h5 className="text-[9px] font-headline font-bold text-accent uppercase tracking-widest mb-1">Root Cause</h5>
+                      <p className="text-[11px] text-white/50">{result.debug.why}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Fixed Code Section */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[10px] font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
+                      <Wand2 className="w-3.5 h-3.5 text-accent" />
+                      Corrected Version
+                    </h2>
+                  </div>
+                  <CodeBlock 
+                    code={result.fixed_code} 
+                    language={language.toLowerCase()} 
+                    className="bg-accent/5 border-accent/20"
+                  />
+                </div>
+
+                {/* Teacher Note Footer */}
+                <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 flex gap-4 items-start">
+                  <div className="p-2 bg-primary/20 rounded-lg shrink-0">
+                    <GraduationCap className="w-5 h-5 text-accent" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-[10px] font-headline font-bold text-white uppercase tracking-wider">Teacher's Note</h4>
+                    <p className="text-xs text-white/80 italic leading-relaxed">
+                      "{result.learning_tip}"
+                    </p>
+                  </div>
+                </div>
+
+                {/* Changes & Improvements */}
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                    <h4 className="text-[10px] font-headline font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                      <ListChecks className="w-3.5 h-3.5" /> Changes Applied
+                    </h4>
+                    <ul className="space-y-1.5">
+                      {result.changes.map((change, i) => (
+                        <li key={i} className="text-xs text-white/60 flex items-start gap-2">
+                          <span className="text-emerald-400 mt-1">•</span>
+                          {change}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                    <h4 className="text-[10px] font-headline font-bold text-accent uppercase tracking-wider flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5" /> Best Practices
+                    </h4>
+                    <ul className="space-y-1.5">
+                      {result.improvements.map((imp, i) => (
+                        <li key={i} className="text-xs text-white/60 flex items-start gap-2">
+                          <span className="text-accent mt-1">•</span>
+                          {imp}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-white/5 rounded-2xl bg-white/[0.01]">
+                <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-4">
+                  <History className="w-8 h-8 text-white/10" />
+                </div>
+                <h3 className="text-sm font-headline font-bold text-white/30 uppercase tracking-widest mb-2">Awaiting Diagnostic</h3>
+                <p className="text-white/20 text-xs max-w-[200px]">
+                  Submit your code to see the identified error, the fix, and tutor notes here.
                 </p>
               </div>
             )}
+          </aside>
 
-            {isAnalyzing && (
-              <div className="absolute inset-0 bg-background/60 backdrop-blur-md z-10 rounded-2xl flex items-center justify-center">
-                <div className="bg-card border border-white/10 p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-6">
-                  <div className="relative">
-                    <div className="w-16 h-16 border-4 border-accent border-t-transparent rounded-full animate-spin" />
-                    <Zap className="absolute inset-0 m-auto w-6 h-6 text-accent animate-pulse" />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-white text-lg font-headline font-bold">Summoning the Tutor...</p>
-                    <p className="text-white/40 text-xs mt-2">Checking syntax, pattern matching, and best practices</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </main>
 
-      <footer className="py-8 border-t border-white/5 bg-black/20">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-white/40 text-xs font-medium">
-          <p>© 2024 SyntaxSense. Built for the next generation of developers.</p>
+      <footer className="py-4 border-t border-white/5 bg-black/20 shrink-0">
+        <div className="max-w-[1800px] mx-auto px-6 flex justify-between items-center text-white/30 text-[10px] font-medium uppercase tracking-widest">
+          <p>© 2024 SyntaxSense // Advanced AI Debugging Workspace</p>
           <div className="flex gap-6">
             <a href="#" className="hover:text-accent transition-colors">Documentation</a>
-            <a href="#" className="hover:text-accent transition-colors">Discord</a>
-            <a href="#" className="hover:text-accent transition-colors">GitHub</a>
+            <a href="#" className="hover:text-accent transition-colors">Privacy</a>
+            <a href="#" className="hover:text-accent transition-colors">Github</a>
           </div>
         </div>
       </footer>
+
+      {isAnalyzing && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center">
+          <div className="bg-card border border-white/10 p-10 rounded-[2.5rem] shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full">
+            <div className="relative">
+              <div className="w-20 h-20 border-4 border-accent border-t-transparent rounded-full animate-spin" />
+              <Zap className="absolute inset-0 m-auto w-8 h-8 text-accent animate-pulse" />
+            </div>
+            <div className="text-center">
+              <p className="text-white text-xl font-headline font-bold">Summoning Tutor...</p>
+              <p className="text-white/40 text-xs mt-3 leading-relaxed">Cross-referencing syntax patterns, runtime models, and community best practices.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx global>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.05);
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+      `}</style>
     </div>
   );
 }

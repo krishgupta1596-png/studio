@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -23,27 +24,27 @@
     --border: 240 5% 90%;
     --input: 240 5% 90%;
     --ring: 240 50% 40%;
-    --radius: 0.75rem;
+    --radius: 1rem;
   }
   .dark {
-    --background: 240 10% 9%;
+    --background: 240 10% 5%;
     --foreground: 0 0% 98%;
-    --card: 240 10% 12%;
+    --card: 240 10% 8%;
     --card-foreground: 0 0% 98%;
-    --popover: 240 10% 12%;
+    --popover: 240 10% 8%;
     --popover-foreground: 0 0% 98%;
     --primary: 240 50% 40%;
     --primary-foreground: 0 0% 98%;
-    --secondary: 240 10% 18%;
+    --secondary: 240 10% 12%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 10% 18%;
+    --muted: 240 10% 12%;
     --muted-foreground: 240 5% 65%;
     --accent: 198 93% 63%;
-    --accent-foreground: 240 10% 9%;
+    --accent-foreground: 240 10% 5%;
     --destructive: 0 62% 30%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 10% 20%;
-    --input: 240 10% 20%;
+    --border: 240 10% 15%;
+    --input: 240 10% 15%;
     --ring: 198 93% 63%;
   }
 }
@@ -60,5 +61,21 @@
   }
   code, pre {
     @apply font-code;
+  }
+}
+
+@layer utilities {
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.1);
   }
 }
