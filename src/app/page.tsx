@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from 'react';
@@ -9,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CodeBlock } from '@/components/SyntaxSense/CodeBlock';
 import { analyzeAndCorrectCode, type AnalyzeAndCorrectCodeOutput } from '@/ai/flows/analyze-and-correct-code';
+import { detectLanguage } from '@/ai/flows/detect-language';
 import { 
   AlertCircle, 
   CheckCircle2, 
@@ -22,11 +22,12 @@ import {
   ListChecks,
   Sparkles,
   ChevronRight,
-  History
+  History,
+  SearchCode
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { useToast } from '@/hooks/use-toast';
 
 const LANGUAGES = [
   'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'Ruby', 'Go', 'PHP', 'Swift'
@@ -37,7 +38,9 @@ export default function SyntaxSensePage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDetecting, setIsDetecting] = useState(false);
   const [result, setResult] = useState<AnalyzeAndCorrectCodeOutput | null>(null);
+  const { toast } = useToast();
 
   const handleAnalyze = async () => {
     if (!code.trim()) return;
@@ -51,8 +54,44 @@ export default function SyntaxSensePage() {
       setResult(output);
     } catch (err) {
       console.error(err);
+      toast({
+        variant: "destructive",
+        title: "Analysis Failed",
+        description: "The AI tutor couldn't process your code. Please try again."
+      });
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleDetectLanguage = async () => {
+    if (!code.trim()) return;
+    setIsDetecting(true);
+    try {
+      const { language: detected, confidence } = await detectLanguage({ code });
+      
+      // Normalize the detected language to our list if possible
+      const matched = LANGUAGES.find(l => l.toLowerCase() === detected.toLowerCase());
+      if (matched) {
+        setLanguage(matched);
+      } else {
+        // If not in our list, we still update it but might not match the dropdown exactly
+        setLanguage(detected);
+      }
+
+      toast({
+        title: `Language Detected: ${detected}`,
+        description: `Confidence Level: ${confidence}`,
+      });
+    } catch (err) {
+      console.error(err);
+      toast({
+        variant: "destructive",
+        title: "Detection Error",
+        description: "Failed to identify the programming language automatically."
+      });
+    } finally {
+      setIsDetecting(false);
     }
   };
 
@@ -63,7 +102,7 @@ export default function SyntaxSensePage() {
       <main className="flex-1 max-w-[1800px] mx-auto w-full p-4 lg:p-6 overflow-hidden h-[calc(100vh-64px)]">
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 h-full">
           
-          {/* LEFT PANEL: Language Info (Col 1-2.5) */}
+          {/* LEFT PANEL: Language Info (Col 1-3) */}
           <aside className="xl:col-span-3 space-y-4 overflow-y-auto pr-2 custom-scrollbar">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-headline font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
@@ -126,7 +165,7 @@ export default function SyntaxSensePage() {
             )}
           </aside>
 
-          {/* CENTER PANEL: Code Editor + Buttons (Col 3-7.5) */}
+          {/* CENTER PANEL: Code Editor + Buttons (Col 4-8) */}
           <section className="xl:col-span-5 flex flex-col gap-4">
              <div className="flex items-center justify-between bg-white/5 p-2 rounded-t-xl border-x border-t border-white/10">
                 <div className="flex items-center gap-2">
@@ -140,6 +179,16 @@ export default function SyntaxSensePage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-7 text-[10px] text-white/40 hover:text-accent gap-1.5 px-2"
+                    onClick={handleDetectLanguage}
+                    disabled={isDetecting || !code.trim()}
+                  >
+                    {isDetecting ? <Loader2 className="w-3 h-3 animate-spin" /> : <SearchCode className="w-3 h-3" />}
+                    Detect
+                  </Button>
                   <div className="h-4 w-px bg-white/10" />
                   <span className="text-[10px] font-headline text-white/30 uppercase tracking-widest">Editor</span>
                 </div>
@@ -188,7 +237,7 @@ export default function SyntaxSensePage() {
              </div>
           </section>
 
-          {/* RIGHT PANEL: Output (Col 8-12) */}
+          {/* RIGHT PANEL: Output (Col 9-12) */}
           <aside className="xl:col-span-4 flex flex-col gap-4 overflow-y-auto pr-2 custom-scrollbar">
             
             {/* Run Output (Terminal Style) */}
@@ -333,16 +382,26 @@ export default function SyntaxSensePage() {
         </div>
       </footer>
 
-      {isAnalyzing && (
+      {(isAnalyzing || isDetecting) && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center">
           <div className="bg-card border border-white/10 p-10 rounded-[2.5rem] shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full">
             <div className="relative">
               <div className="w-20 h-20 border-4 border-accent border-t-transparent rounded-full animate-spin" />
-              <Zap className="absolute inset-0 m-auto w-8 h-8 text-accent animate-pulse" />
+              {isDetecting ? (
+                <SearchCode className="absolute inset-0 m-auto w-8 h-8 text-accent animate-pulse" />
+              ) : (
+                <Zap className="absolute inset-0 m-auto w-8 h-8 text-accent animate-pulse" />
+              )}
             </div>
             <div className="text-center">
-              <p className="text-white text-xl font-headline font-bold">Summoning Tutor...</p>
-              <p className="text-white/40 text-xs mt-3 leading-relaxed">Cross-referencing syntax patterns, runtime models, and community best practices.</p>
+              <p className="text-white text-xl font-headline font-bold">
+                {isDetecting ? 'Detecting Language...' : 'Summoning Tutor...'}
+              </p>
+              <p className="text-white/40 text-xs mt-3 leading-relaxed">
+                {isDetecting 
+                  ? 'Analyzing syntax patterns and keyword signatures...' 
+                  : 'Cross-referencing syntax patterns, runtime models, and community best practices.'}
+              </p>
             </div>
           </div>
         </div>
