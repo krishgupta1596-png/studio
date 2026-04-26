@@ -24,6 +24,15 @@
     --input: 0 0% 15%;
     --ring: 212 100% 48%;
     --radius: 0rem;
+    
+    --sidebar-background: 0 0% 10%;
+    --sidebar-foreground: 0 0% 83%;
+    --sidebar-primary: 212 100% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 18%;
+    --sidebar-ring: 212 100% 48%;
   }
   .dark {
     --background: 0 0% 7%;
@@ -75,4 +84,13 @@
 
 .font-code {
   font-family: 'JetBrains Mono', monospace;
+}
+
+/* Smooth transitions for sidebar toggling */
+.sidebar-transition {
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease-in-out;
+}
+
+.editor-container {
+  height: calc(100vh - 36px - 256px - 24px); /* Header - Terminal - Footer */
 }
