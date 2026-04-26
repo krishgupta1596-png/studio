@@ -1,7 +1,7 @@
 'use server';
 /**
  * @fileOverview Refined Genkit flow for SyntaxSense to analyze and correct code.
- * Implements balanced security auditing and high-fidelity execution simulation.
+ * Focused on logic analysis and high-fidelity execution simulation.
  */
 
 import {ai} from '@/ai/genkit';
@@ -29,68 +29,12 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
     why: z.string().describe('An explanation of why this error happened.'),
     simulated_stdout: z.string().optional().describe('Predicted standard output if the code were run.'),
   }),
-  security_assessment: z.object({
-    is_safe: z.boolean().describe('Whether the code follows safe coding practices.'),
-    risk_level: z.enum(['low', 'medium', 'high']).describe('The security risk level.'),
-    issues: z.array(z.string()).describe('List of potential security concerns identified.'),
-    recommendation: z.string().describe('Security-focused advice for the user.'),
-  }),
   fixed_code: z.string().describe('The full corrected version of the code.'),
   changes_made: z.array(z.string()).describe('List of specific changes made to fix the code.'),
   improvements: z.array(z.string()).describe('Suggested better practices.'),
   learning_tip: z.string().describe('A simple beginner-friendly advice related to this specific problem.'),
 });
 export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
-
-/**
- * A balanced cybersecurity tool that blocks dangerous operations while allowing normal code.
- */
-const cybersecurityAuditTool = ai.defineTool(
-  {
-    name: 'cybersecurityAudit',
-    description: 'Analyzes code for high-risk operations while allowing standard beginner logic.',
-    inputSchema: z.object({ code: z.string(), language: z.string() }),
-    outputSchema: z.object({
-      safe: z.boolean(),
-      findings: z.array(z.string()),
-      reason: z.string()
-    }),
-  },
-  async (input) => {
-    const findings: string[] = [];
-    const code = input.code;
-
-    // Targeted patterns for dangerous operations
-    const unsafePatterns = [
-      // Dangerous module imports (Python/JS)
-      { pattern: /\b(import|from)\s+(os|sys|subprocess|shutil|socket|pty|platform|inspect|gc)\b/i, message: "Restricted module import detected (e.g., os, sys, subprocess)." },
-      // Unsafe dynamic execution
-      { pattern: /\b(eval|exec|__import__|compile)\b\s*\(/i, message: "Unsafe dynamic code execution (eval/exec) detected." },
-      // System command injection
-      { pattern: /\.(system|popen|spawn|run|call|check_call|check_output)\b\s*\(/i, message: "System command execution attempt detected." },
-      // Node.js specific dangerous access
-      { pattern: /\b(child_process|fs|net|cluster)\b\./i, message: "Node.js core system module access detected." },
-      // Obvious destructive shell commands
-      { pattern: /rm\s+-rf|chmod\s|chown\s|mkfs|dd\s+if=/i, message: "Destructive system command pattern detected." },
-      // Attempting to access sensitive paths
-      { pattern: /\/(etc|var|root|bin|usr\/bin|proc|dev)\//i, message: "Attempted access to restricted system paths." },
-    ];
-
-    unsafePatterns.forEach(({ pattern, message }) => {
-      if (pattern.test(code)) {
-        findings.push(message);
-      }
-    });
-
-    return {
-      safe: findings.length === 0,
-      findings,
-      reason: findings.length > 0 
-        ? `Identified ${findings.length} security concern(s). Normal logic like 'math' or 'random' is allowed, but system-level access is restricted.` 
-        : "No high-risk security vulnerabilities detected."
-    };
-  }
-);
 
 export async function analyzeAndCorrectCode(
   input: AnalyzeAndCorrectCodeInput
@@ -100,25 +44,19 @@ export async function analyzeAndCorrectCode(
 
 const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
-  tools: [cybersecurityAuditTool],
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert multi-language coding assistant and cybersecurity analyzer.
+  prompt: `You are an expert multi-language coding assistant.
 
 Task:
-1. Analyze the provided code for syntax, logic, and security.
-2. Use the cybersecurityAudit tool to check for high-risk operations.
-3. If the code is meant to be "RUN", simulate its execution in a safe, isolated virtual environment.
+1. Analyze the provided code for syntax and logic errors.
+2. Simulate its execution in a safe, isolated virtual environment to predict output or failures.
 
 Simulation Constraints:
 - Timeout: Assume a maximum execution time of 5 seconds.
 - Memory: Assume a limit of 128MB.
 - Output: Limit standard output to 2000 characters.
 - If the code contains an infinite loop, flag it as a "runtime_error" and explain why.
-
-Security Rules:
-- DO NOT block standard imports like 'math', 'random', 'datetime', 'json', or 'collections'.
-- ONLY block truly dangerous system-level operations identified by the audit tool.
 
 Output Format:
 - Return valid JSON with clear, beginner-friendly explanations.

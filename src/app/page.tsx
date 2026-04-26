@@ -25,7 +25,6 @@ import {
   Files,
   Download,
   ShieldCheck,
-  ShieldAlert,
   Info
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -130,13 +129,12 @@ export default function SyntaxSensePage() {
         `[${new Date().toLocaleTimeString()}] Simulation complete.`,
         output.execution_analysis.status === 'success' ? '\nStandard Output:' : '\nExecution Trace:',
         output.execution_analysis.simulated_stdout || (output.execution_analysis.status === 'success' ? '✓ Code logic verified.' : `❌ ${output.execution_analysis.error_type}: ${output.execution_analysis.explanation}`),
-        !output.security_assessment.is_safe ? `\n⚠️ SECURITY WARNING: ${output.security_assessment.issues[0]}` : '',
         '\n[Process exited with status 0]'
       ].filter(Boolean);
 
       setTerminalOutput(prev => [...prev, ...simulatedOutput]);
     } catch (err) {
-      setTerminalOutput(prev => [...prev, '\n[ERROR] Simulation failure. The code may be too complex or contained unsafe patterns.']);
+      setTerminalOutput(prev => [...prev, '\n[ERROR] Simulation failure. The code may be too complex.']);
     } finally {
       setIsRunning(false);
     }
@@ -217,12 +215,6 @@ export default function SyntaxSensePage() {
         error_type: session.identifiedError,
         explanation: session.explanation,
         why: "History snapshot."
-      },
-      security_assessment: {
-        is_safe: true,
-        risk_level: 'low',
-        issues: [],
-        recommendation: "Reviewing history is safe."
       },
       fixed_code: session.correctedCode,
       changes_made: [],
@@ -306,20 +298,6 @@ export default function SyntaxSensePage() {
                 <div className="px-4 py-4 space-y-4">
                   {result ? (
                     <div className="space-y-4 animate-in fade-in slide-in-from-left-2 duration-300">
-                      <div className="space-y-1">
-                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Security Level</h4>
-                        <div className="flex items-center gap-2">
-                          {result.security_assessment.is_safe ? (
-                            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[9px] py-0 gap-1.5 font-bold">
-                              <ShieldCheck className="w-3 h-3" /> SAFE
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-red-500/10 text-red-400 border-red-500/20 text-[9px] py-0 gap-1.5 font-bold">
-                              <ShieldAlert className="w-3 h-3" /> {result.security_assessment.risk_level.toUpperCase()}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
                       <div className="space-y-1">
                         <h4 className="text-[10px] font-bold text-[#858585] uppercase">Runtime Profile</h4>
                         <div className="flex items-center gap-2">
@@ -506,28 +484,6 @@ export default function SyntaxSensePage() {
             {result && (
               <ScrollArea className="flex-1">
                 <div className="p-5 space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-                  {/* Security Panel */}
-                  <div className={cn(
-                    "p-4 rounded border transition-colors",
-                    result.security_assessment.is_safe ? "bg-emerald-500/5 border-emerald-500/10" : "bg-red-500/5 border-red-500/10"
-                  )}>
-                    <h5 className="text-[10px] font-bold uppercase mb-2 flex items-center gap-2 text-[#cccccc]">
-                      {result.security_assessment.is_safe ? <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> : <ShieldAlert className="w-3.5 h-3.5 text-red-400" />}
-                      SECURITY AUDIT
-                    </h5>
-                    <div className="space-y-2">
-                      {!result.security_assessment.is_safe && result.security_assessment.issues.map((issue, i) => (
-                        <div key={i} className="flex gap-2 text-[11px] text-red-400">
-                          <span className="shrink-0">•</span>
-                          <span>{issue}</span>
-                        </div>
-                      ))}
-                      <p className="text-[11px] text-[#858585] mt-1 leading-relaxed">
-                        <span className="font-bold">Security Advice:</span> {result.security_assessment.recommendation}
-                      </p>
-                    </div>
-                  </div>
-
                   {/* Execution Analysis */}
                   <div className="space-y-3">
                     <Badge className={cn(
@@ -585,8 +541,8 @@ export default function SyntaxSensePage() {
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Environment Secure
+                  <FileCode className="w-3.5 h-3.5" />
+                  Ready
                 </>
               )}
             </span>
