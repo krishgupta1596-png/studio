@@ -24,7 +24,11 @@ import {
   Bug,
   FileCode,
   Files,
-  Download
+  Download,
+  ShieldCheck,
+  ShieldAlert,
+  ShieldInfo,
+  Info
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -109,7 +113,7 @@ export default function SyntaxSensePage() {
     if (!code.trim()) return;
     setIsRunning(true);
     setActiveTab('output');
-    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing ${language} runtime...`]);
+    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing isolated simulation for ${language}...`]);
     
     try {
       const output = await analyzeAndCorrectCode({
@@ -120,17 +124,18 @@ export default function SyntaxSensePage() {
       });
       
       const simulatedOutput = [
-        `[${new Date().toLocaleTimeString()}] Execution started...`,
-        output.execution_analysis.status === 'success' ? 'Output:' : 'Error Captured:',
+        `[${new Date().toLocaleTimeString()}] Simulation started...`,
+        output.execution_analysis.status === 'success' ? 'Output (Simulated):' : 'Trace Captured:',
         output.execution_analysis.status === 'success' 
-          ? '✓ Script executed successfully. Standard output captured.' 
+          ? '✓ Isolated script logic verified. Standard output predicted.' 
           : `❌ ${output.execution_analysis.error_type}: ${output.execution_analysis.explanation}`,
-        output.fixed_code === code ? '' : '\nTip: The AI detected potential bugs. Use "DIAGNOSTIC" for a full fix.'
+        !output.security_assessment.is_safe ? `⚠️ SECURITY WARNING: ${output.security_assessment.issues[0]}` : '',
+        output.fixed_code === code ? '' : '\nTip: Improvements available. Use "DIAGNOSTIC" for full analysis.'
       ].filter(Boolean);
 
       setTerminalOutput(simulatedOutput);
     } catch (err) {
-      setTerminalOutput(['[ERROR] System simulation failed. Please try again.']);
+      setTerminalOutput(['[ERROR] Simulation failure. The code may be too complex or contain unsafe patterns.']);
     } finally {
       setIsRunning(false);
     }
@@ -184,7 +189,7 @@ export default function SyntaxSensePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `syntaxsense-workspace-${new Date().getTime()}.json`;
+    link.download = `syntaxsense-security-report-${new Date().getTime()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -205,6 +210,12 @@ export default function SyntaxSensePage() {
         error_type: session.identifiedError,
         explanation: session.explanation,
         why: "History snapshot."
+      },
+      security_assessment: {
+        is_safe: true,
+        risk_level: 'low',
+        issues: [],
+        recommendation: "Reviewing history is safe."
       },
       fixed_code: session.correctedCode,
       changes_made: [],
@@ -287,14 +298,24 @@ export default function SyntaxSensePage() {
                   {result ? (
                     <div className="space-y-4 animate-in fade-in slide-in-from-left-2 duration-300">
                       <div className="space-y-1">
+                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Security Status</h4>
+                        <div className="flex items-center gap-2">
+                          {result.security_assessment.is_safe ? (
+                            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[9px] py-0 gap-1.5">
+                              <ShieldCheck className="w-3 h-3" /> SAFE
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-red-500/10 text-red-400 border-red-500/20 text-[9px] py-0 gap-1.5">
+                              <ShieldAlert className="w-3 h-3" /> {result.security_assessment.risk_level.toUpperCase()} RISK
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
                         <h4 className="text-[10px] font-bold text-[#858585] uppercase">Detected Lang</h4>
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="text-[10px] py-0 border-[#007acc] text-[#007acc] bg-[#007acc]/10">{result.language_info.language}</Badge>
                         </div>
-                      </div>
-                      <div className="space-y-1">
-                        <h4 className="text-[10px] font-bold text-[#858585] uppercase">Context</h4>
-                        <p className="text-[11px] leading-relaxed text-[#cccccc] italic">{result.language_info.description}</p>
                       </div>
                     </div>
                   ) : (
@@ -427,7 +448,7 @@ export default function SyntaxSensePage() {
                           <Download className="w-3.5 h-3.5" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Download Workspace</TooltipContent>
+                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Download Security Report</TooltipContent>
                     </Tooltip>
                   </div>
                </div>
@@ -449,11 +470,11 @@ export default function SyntaxSensePage() {
                   ) : (
                     <div className="space-y-1 animate-in fade-in duration-300">
                       {terminalOutput.map((line, i) => (
-                        <div key={i} className={cn("leading-relaxed", line.includes('❌') || line.includes('[ERROR]') ? "text-[#f14c4c]" : "text-[#cccccc]")}>
+                        <div key={i} className={cn("leading-relaxed", line.includes('❌') || line.includes('[ERROR]') || line.includes('⚠️') ? "text-[#f14c4c]" : "text-[#cccccc]")}>
                           {line}
                         </div>
                       ))}
-                      {!terminalOutput.length && <p className="text-[#444] italic">Runtime is idle. Click RUN to execute code.</p>}
+                      {!terminalOutput.length && <p className="text-[#444] italic">Isolated environment ready. Click RUN to simulate code.</p>}
                     </div>
                   )}
                </div>
@@ -473,6 +494,28 @@ export default function SyntaxSensePage() {
             {result && (
               <ScrollArea className="flex-1">
                 <div className="p-5 space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
+                  {/* Security Panel */}
+                  <div className={cn(
+                    "p-4 rounded border transition-colors",
+                    result.security_assessment.is_safe ? "bg-emerald-500/5 border-emerald-500/10" : "bg-red-500/5 border-red-500/10"
+                  )}>
+                    <h5 className="text-[10px] font-bold uppercase mb-2 flex items-center gap-2 text-[#cccccc]">
+                      {result.security_assessment.is_safe ? <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> : <ShieldAlert className="w-3.5 h-3.5 text-red-400" />}
+                      SECURITY AUDIT
+                    </h5>
+                    <div className="space-y-2">
+                      {!result.security_assessment.is_safe && result.security_assessment.issues.map((issue, i) => (
+                        <div key={i} className="flex gap-2 text-[11px] text-red-400">
+                          <span className="shrink-0">•</span>
+                          <span>{issue}</span>
+                        </div>
+                      ))}
+                      <p className="text-[11px] text-[#858585] mt-1 leading-relaxed">
+                        <span className="font-bold">Recommendation:</span> {result.security_assessment.recommendation}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="space-y-3">
                     <Badge className={cn(
                       "text-[9px] uppercase tracking-tighter",
@@ -488,7 +531,7 @@ export default function SyntaxSensePage() {
 
                   <div className="space-y-3">
                     <h5 className="text-[10px] font-bold text-[#858585] uppercase tracking-widest flex items-center justify-between">
-                      Fixed Code Snippet
+                      Corrected Code
                       <Badge variant="outline" className="text-[8px] py-0">{language}</Badge>
                     </h5>
                     <CodeBlock 
@@ -518,16 +561,19 @@ export default function SyntaxSensePage() {
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  AI Tutor is analyzing...
+                  Security audit in progress...
                 </>
               ) : isRunning ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  Running script...
+                  Simulating logic...
                 </>
               ) : (
-                'System Ready'
-              )}
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Isolation active
+                </>
+              ) || 'System Ready'}
             </span>
           </div>
           <div className="flex items-center gap-4">
