@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CodeBlock } from '@/components/SyntaxSense/CodeBlock';
 import { analyzeAndCorrectCode, type AnalyzeAndCorrectCodeOutput } from '@/ai/flows/analyze-and-correct-code';
 import { detectLanguage } from '@/ai/flows/detect-language';
+import { cn } from '@/lib/utils';
 import { 
   AlertCircle, 
   CheckCircle2, 
