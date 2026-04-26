@@ -124,7 +124,24 @@ const detectLanguageFlow = ai.defineFlow(
     outputSchema: DetectLanguageOutputSchema,
   },
   async input => {
-    const {output} = await detectLanguagePrompt(input);
-    return output!;
+    let retries = 3;
+    let delay = 2000;
+
+    while (retries > 0) {
+      try {
+        const {output} = await detectLanguagePrompt(input);
+        return output!;
+      } catch (error: any) {
+        const isQuotaError = error.message?.includes('429') || error.message?.includes('quota');
+        if (retries > 1 && isQuotaError) {
+          await new Promise(resolve => setTimeout(resolve, delay));
+          retries--;
+          delay *= 2; // Exponential backoff
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw new Error('Maximum retries exceeded');
   }
 );

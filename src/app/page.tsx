@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -82,7 +81,7 @@ export default function SyntaxSensePage() {
     }
   }, [user, isUserLoading, auth]);
 
-  // Auto-detection logic (debounced)
+  // Auto-detection logic (debounced - increased to 5s to save quota)
   useEffect(() => {
     if (!code.trim() || code.length < 15 || isManualLanguage) return;
 
@@ -94,12 +93,15 @@ export default function SyntaxSensePage() {
         if (matched && matched !== language) {
           setLanguage(matched);
         }
-      } catch (err) {
-        // Silent fail for background detection
+      } catch (err: any) {
+        // Silent fail for background detection, but handle quota explicitly if needed
+        if (err.message?.includes('429')) {
+          console.warn('Auto-detect quota hit. Waiting...');
+        }
       } finally {
         setIsDetecting(false);
       }
-    }, 2000); // Wait for 2 seconds of inactivity
+    }, 5000); 
 
     return () => clearTimeout(timeoutId);
   }, [code, isManualLanguage, language]);
@@ -132,12 +134,15 @@ export default function SyntaxSensePage() {
           tips: output.language_info.tips,
         }, { merge: true });
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      const isQuotaError = err.message?.includes('429') || err.message?.includes('quota');
       toast({
         variant: "destructive",
-        title: "Analysis Failed",
-        description: "The AI tutor couldn't process your code. Please try again."
+        title: isQuotaError ? "Quota Limit Reached" : "Analysis Failed",
+        description: isQuotaError 
+          ? "The AI tutor is busy. Please wait a few seconds before trying again." 
+          : "The AI tutor couldn't process your code. Please try again."
       });
     } finally {
       setIsAnalyzing(false);
@@ -530,4 +535,3 @@ export default function SyntaxSensePage() {
     </div>
   );
 }
-
