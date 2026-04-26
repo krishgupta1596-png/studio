@@ -41,6 +41,53 @@ const AnalyzeAndCorrectCodeOutputSchema = z.object({
 });
 export type AnalyzeAndCorrectCodeOutput = z.infer<typeof AnalyzeAndCorrectCodeOutputSchema>;
 
+/**
+ * A specialized tool for deep cybersecurity analysis of code snippets.
+ */
+const cybersecurityAuditTool = ai.defineTool(
+  {
+    name: 'cybersecurityAudit',
+    description: 'Analyzes code for file access, system commands, and unsafe imports.',
+    inputSchema: z.object({ code: z.string(), language: z.string() }),
+    outputSchema: z.object({
+      safe: z.boolean(),
+      findings: z.array(z.string()),
+      reason: z.string()
+    }),
+  },
+  async (input) => {
+    const findings: string[] = [];
+    const code = input.code;
+    const lang = input.language.toLowerCase();
+
+    // Basic heuristic checks for common unsafe patterns
+    const unsafePatterns = [
+      { pattern: /rm\s+-rf/i, message: "Dangerous system command 'rm -rf' detected." },
+      { pattern: /child_process|spawn|exec/i, message: "Node.js process execution detected." },
+      { pattern: /os\.system|subprocess/i, message: "Python system command execution detected." },
+      { pattern: /__import__|importlib/i, message: "Dynamic import detected." },
+      { pattern: /eval\(|exec\(/i, message: "Dangerous dynamic code execution (eval/exec) detected." },
+      { pattern: /fs\.readFile|fs\.writeFile/i, message: "Direct file system access detected." },
+      { pattern: /open\(|read\(|write\(/i, message: "Potential file I/O operations detected." },
+      { pattern: /chmod|chown/i, message: "System permission modification detected." },
+    ];
+
+    unsafePatterns.forEach(({ pattern, message }) => {
+      if (pattern.test(code)) {
+        findings.push(message);
+      }
+    });
+
+    return {
+      safe: findings.length === 0,
+      findings,
+      reason: findings.length > 0 
+        ? `Found ${findings.length} security concern(s).` 
+        : "No immediate security vulnerabilities detected by heuristic scan."
+    };
+  }
+);
+
 export async function analyzeAndCorrectCode(
   input: AnalyzeAndCorrectCodeInput
 ): Promise<AnalyzeAndCorrectCodeOutput> {
@@ -49,15 +96,18 @@ export async function analyzeAndCorrectCode(
 
 const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
+  tools: [cybersecurityAuditTool],
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert multi-language coding assistant and debugger.
+  prompt: `You are an expert multi-language coding assistant and cybersecurity analyzer.
 
 Analyze the given code for syntax errors, runtime issues, and security vulnerabilities.
 
-Security Audit Requirements:
-- Flag unsafe system calls, dangerous imports, or hardcoded secrets.
-- Check for common security pitfalls like unsanitized input or SQL patterns.
+Security Audit Protocol:
+1. Use the cybersecurityAudit tool to check for immediate dangerous patterns (file access, system commands, unsafe imports).
+2. Incorporate the tool's findings into your final security_assessment.
+3. Flag unsafe system calls, dangerous imports, or hardcoded secrets.
+4. Check for common security pitfalls like unsanitized input or SQL patterns.
 
 Output Classification:
 - Mark as "compile_error" if the code won't run due to syntax.
