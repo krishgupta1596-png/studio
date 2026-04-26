@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE SECURITY PHILOSOPHY:
+     * This ruleset enforces a strict User-Ownership model. All sensitive data, 
+     * specifically DebuggingSessions, is nested within a user's private data tree 
+     * (/users/{userId}/...). 
+     *
+     * DATA STRUCTURE:
+     * - /users/{userId}/debuggingSessions/{debuggingSessionId}
+     *
+     * KEY SECURITY DECISIONS:
+     * 1. Path-Based Authorization: Access to any document within a user's subcollection 
+     *    is fundamentally gated by the {userId} wildcard in the path.
+     * 2. Denormalization for Integrity: Documents include 'ownerId' and 'id' fields. 
+     *    Rules enforce that 'ownerId' matches the path's {userId} and 'id' matches 
+     *    the path's {debuggingSessionId} during creation.
+     * 3. Prototyping Flexibility: While authorization and relational integrity are 
+     *    strictly enforced, the schema of the 'DebuggingSession' content (language, 
+     *    code, AI tips, etc.) is not validated to allow for rapid UI/UX iteration.
+     * 4. State Management: All updates and deletes require an explicit check that 
+     *    the document exists (resource != null) before proceeding.
+     */
+
+    // --- Helper Functions ---
+
+    /** @description Checks if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the authenticated user's UID matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Verifies ownership and ensures the document already exists for state-changing operations. */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId}/debuggingSessions/{debuggingSessionId} {
+      
+      /**
+       * @description Controls access to individual AI-powered debugging sessions owned by a specific user.
+       * @path /users/{userId}/debuggingSessions/{debuggingSessionId}
+       * @allow User 'abc' to (list) sessions at /users/abc/debuggingSessions.
+       * @deny User 'abc' from (get) a session at /users/xyz/debuggingSessions/123.
+       * @principle Restricts access to a user's own data tree and validates relational integrity.
+       */
+
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) 
+        && request.resource.data.ownerId == userId 
+        && request.resource.data.id == debuggingSessionId;
+
+      allow update: if isExistingOwner(userId) 
+        && request.resource.data.ownerId == resource.data.ownerId 
+        && request.resource.data.id == resource.data.id;
+
+      allow delete: if isExistingOwner(userId);
+    }
+
+    // Explicitly deny access to any other collections not defined above.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

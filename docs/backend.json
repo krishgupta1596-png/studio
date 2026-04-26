@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "DebuggingSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DebuggingSession",
+      "type": "object",
+      "description": "Represents a single instance of a user submitting code and an error for AI analysis and correction within the SyntaxSense application. This entity captures all details related to a specific debugging interaction.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the DebuggingSession entity."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when this debugging session was initiated.",
+          "format": "date-time"
+        },
+        "language": {
+          "type": "string",
+          "description": "The programming language of the code submitted by the user (e.g., 'Python', 'JavaScript', 'Java')."
+        },
+        "submittedCode": {
+          "type": "string",
+          "description": "The original code snippet provided by the user for analysis."
+        },
+        "submittedError": {
+          "type": "string",
+          "description": "The error message or output provided by the user that prompted the debugging request."
+        },
+        "identifiedError": {
+          "type": "string",
+          "description": "The AI's clear identification and summary of the core error in the submitted code."
+        },
+        "explanation": {
+          "type": "string",
+          "description": "The AI's simple, beginner-friendly explanation of the detected error, detailing its root cause and why it occurred."
+        },
+        "correctedCode": {
+          "type": "string",
+          "description": "The AI-generated corrected version of the user's code, incorporating suggested fixes."
+        },
+        "tips": {
+          "type": "array",
+          "description": "A list of practical tips and best practices provided by the AI to help the user avoid similar mistakes in future coding endeavors.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "language",
+        "submittedCode",
+        "submittedError",
+        "identifiedError",
+        "explanation",
+        "correctedCode",
+        "tips"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/debuggingSessions/{debuggingSessionId}",
+        "definition": {
+          "entityName": "DebuggingSession",
+          "schema": {
+            "$ref": "#/backend/entities/DebuggingSession"
+          },
+          "description": "Stores individual debugging sessions for a specific user. Each document will contain the full details of a debugging interaction, including the submitted code, error, AI analysis, corrected code, and tips. Includes a denormalized 'ownerId' field for explicit authorization and independence, matching the {userId} in the path.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns this debugging session. Used to scope access to private user data."
+            },
+            {
+              "name": "debuggingSessionId",
+              "description": "The unique identifier for a specific debugging session, correlating to the 'id' field within the DebuggingSession document."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to securely store `DebuggingSession` entities, prioritizing Authorization Independence and simplified security rules. Each user's debugging sessions are stored in a dedicated subcollection under their unique user ID, following the path `/users/{userId}/debuggingSessions/{debuggingSessionId}`. This path-based ownership intrinsically links each session to its creator.\n\nTo ensure **Authorization Independence (CRITICAL)**, each `DebuggingSession` document will include a denormalized `ownerId` field. This `ownerId` will match the `{userId}` in the document's path. This denormalization means that security rules do not need to perform expensive and non-atomic `get()` operations on parent documents to determine ownership. Instead, rules can directly compare `request.auth.uid` with `resource.data.ownerId` or the `{userId}` wildcard in the path, making them robust and debuggable.\n\n**QAPs (Rules are not Filters)** are fully supported by this structure. By segregating `DebuggingSession` documents per user, any `list` operation on `/users/{userId}/debuggingSessions` will naturally return only the sessions owned by the authenticated user (`request.auth.uid`). The security rules will simply verify that `request.auth.uid` matches the `userId` in the path, preventing unauthorized access and ensuring that no server-side filtering is required, thereby adhering to the 'rules are not filters' principle."
+  }
+}
