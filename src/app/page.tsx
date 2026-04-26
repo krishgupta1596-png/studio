@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -59,6 +60,7 @@ export default function SyntaxSensePage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [result, setResult] = useState<AnalyzeAndCorrectCodeOutput | null>(null);
+  const [isExplorerOpen, setIsExplorerOpen] = useState(true);
 
   const historyQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -174,7 +176,13 @@ export default function SyntaxSensePage() {
         
         {/* Activity Bar (VS Code left side) */}
         <aside className="w-12 bg-[#333333] flex flex-col items-center py-4 gap-4 border-r border-[#2b2b2b] shrink-0">
-          <div className="p-2 text-white bg-[#444444] border-l-2 border-[#007acc] cursor-pointer">
+          <div 
+            className={cn(
+              "p-2 cursor-pointer transition-colors", 
+              isExplorerOpen ? "text-white bg-[#444444] border-l-2 border-[#007acc]" : "text-[#858585] hover:text-white"
+            )}
+            onClick={() => setIsExplorerOpen(!isExplorerOpen)}
+          >
             <FileCode className="w-6 h-6" />
           </div>
           <SearchCode className="w-6 h-6 text-[#858585] hover:text-white cursor-pointer" />
@@ -185,10 +193,19 @@ export default function SyntaxSensePage() {
         </aside>
 
         {/* Sidebar (Explorer / Language Info) */}
-        <aside className="w-64 bg-[#252526] border-r border-[#2b2b2b] flex flex-col shrink-0">
-          <div className="h-9 flex items-center px-4 text-[11px] uppercase tracking-wider font-bold text-[#bbbbbb] justify-between">
+        <aside className={cn(
+          "bg-[#252526] border-r border-[#2b2b2b] flex flex-col transition-all duration-300 overflow-hidden",
+          isExplorerOpen ? "w-64" : "w-0 border-none"
+        )}>
+          <div className="h-9 flex items-center px-4 text-[11px] uppercase tracking-wider font-bold text-[#bbbbbb] justify-between shrink-0">
             Explorer
-            <MoreVertical className="w-4 h-4" />
+            <div className="flex items-center gap-1">
+              <MoreVertical className="w-4 h-4 cursor-pointer hover:text-white" />
+              <X 
+                className="w-4 h-4 cursor-pointer hover:text-white" 
+                onClick={() => setIsExplorerOpen(false)} 
+              />
+            </div>
           </div>
           
           <ScrollArea className="flex-1">
@@ -355,12 +372,15 @@ export default function SyntaxSensePage() {
 
         {/* Right Panel: AI Results */}
         <aside className={cn(
-          "bg-[#252526] border-l border-[#2b2b2b] flex flex-col transition-all duration-300 overflow-hidden",
+          "bg-[#252526] border-l border-[#2b2b2b] flex flex-col transition-all duration-300 overflow-hidden shrink-0",
           result ? "w-[450px]" : "w-0 border-none"
         )}>
           <div className="h-9 flex items-center px-4 text-[11px] uppercase tracking-wider font-bold text-[#bbbbbb] justify-between border-b border-[#2b2b2b] shrink-0">
             <span className="flex items-center gap-2"><Bug className="w-4 h-4 text-[#007acc]" /> AI DIAGNOSTIC</span>
-            <CheckCircle2 className="w-4 h-4 text-[#89d185]" />
+            <X 
+              className="w-4 h-4 cursor-pointer hover:text-white" 
+              onClick={() => setResult(null)} 
+            />
           </div>
 
           {result && (
