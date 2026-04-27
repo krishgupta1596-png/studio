@@ -1,7 +1,7 @@
 'use server';
 /**
- * @fileOverview Refined Genkit flow for SyntaxSense to analyze and correct code.
- * Focused on logic analysis and high-fidelity execution simulation.
+ * @fileOverview Robust Genkit flow for SyntaxSense to analyze and correct code.
+ * Optimized with retries and specialized simulation parameters.
  */
 
 import {ai} from '@/ai/genkit';
@@ -46,17 +46,17 @@ const analyzeAndCorrectCodePrompt = ai.definePrompt({
   name: 'analyzeAndCorrectCodePrompt',
   input: {schema: AnalyzeAndCorrectCodeInputSchema},
   output: {schema: AnalyzeAndCorrectCodeOutputSchema},
-  prompt: `You are an expert multi-language coding assistant.
+  prompt: `You are an expert multi-language coding assistant in a VS Code environment.
 
 Task:
 1. Analyze the provided code for syntax and logic errors.
-2. Simulate its execution in a safe, isolated virtual environment to predict output or failures.
+2. Predict its execution output or failures in a simulated environment.
 
 Simulation Constraints:
-- Timeout: Assume a maximum execution time of 5 seconds.
-- Memory: Assume a limit of 128MB.
-- Output: Limit standard output to 2000 characters.
-- If the code contains an infinite loop, flag it as a "runtime_error" and explain why.
+- Timeout: 5 seconds.
+- Memory: 128MB.
+- Output: 2000 characters.
+- If an infinite loop exists, flag as "runtime_error" and explain why.
 
 Output Format:
 - Return valid JSON with clear, beginner-friendly explanations.
@@ -79,7 +79,7 @@ const analyzeAndCorrectCodeFlow = ai.defineFlow(
   },
   async input => {
     let retries = 3;
-    let delay = 2000;
+    let delay = 1000;
 
     while (retries > 0) {
       try {
@@ -97,6 +97,6 @@ const analyzeAndCorrectCodeFlow = ai.defineFlow(
         throw error;
       }
     }
-    throw new Error('AI analysis timed out due to high traffic.');
+    throw new Error('AI analysis timed out. Please try again in a few moments.');
   }
 );

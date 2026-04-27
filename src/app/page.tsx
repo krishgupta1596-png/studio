@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CodeBlock } from '@/components/SyntaxSense/CodeBlock';
 import { analyzeAndCorrectCode, type AnalyzeAndCorrectCodeOutput } from '@/ai/flows/analyze-and-correct-code';
 import { detectLanguage } from '@/ai/flows/detect-language';
 import { cn } from '@/lib/utils';
-import Editor from '@monaco-editor/react';
 import { 
   Loader2, 
   Terminal, 
@@ -23,9 +23,7 @@ import {
   Bug,
   FileCode,
   Files,
-  Download,
-  ShieldCheck,
-  Info
+  Download
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -42,6 +40,12 @@ import { collection, query, orderBy, limit, DocumentData, doc } from 'firebase/f
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+// Dynamically import Monaco to prevent SSR issues and improve startup speed
+const Editor = dynamic(() => import('@monaco-editor/react'), { 
+  ssr: false,
+  loading: () => <div className="flex-1 bg-[#1e1e1e] flex items-center justify-center text-[#444] font-code text-sm">Loading Editor...</div>
+});
+
 const LANGUAGES = [
   'javascript', 'typescript', 'python', 'java', 'cpp', 'ruby', 'go', 'php', 'swift', 'html', 'css', 'sql', 'rust', 'c'
 ];
@@ -52,6 +56,7 @@ export default function SyntaxSensePage() {
   const auth = useAuth();
   const { toast } = useToast();
 
+  const [isMounted, setIsMounted] = useState(false);
   const [language, setLanguage] = useState('javascript');
   const [code, setCode] = useState('// Type or paste your code here...\nfunction greet() {\n  console.log("Hello, SyntaxSense!");\n}\n\ngreet();');
   const [errorInput, setErrorInput] = useState('');
@@ -64,6 +69,11 @@ export default function SyntaxSensePage() {
   const [activeTab, setActiveTab] = useState<'terminal' | 'output'>('output');
 
   const editorRef = useRef<any>(null);
+
+  // Prevent hydration errors
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // History logic
   const historyQuery = useMemoFirebase(() => {
@@ -95,7 +105,7 @@ export default function SyntaxSensePage() {
           setLanguage(matched);
         }
       } catch (err: any) {
-        console.warn('Auto-detect status:', err.message);
+        // Silently fail for auto-detection
       }
     }, 5000); 
 
@@ -110,11 +120,10 @@ export default function SyntaxSensePage() {
     if (!code.trim()) return;
     setIsRunning(true);
     setActiveTab('output');
-    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing isolated runtime for ${language}...`]);
+    setTerminalOutput([`[${new Date().toLocaleTimeString()}] Initializing runtime...`]);
     
-    // Smooth simulation steps
     setTimeout(() => {
-      setTerminalOutput(prev => [...prev, `[${new Date().toLocaleTimeString()}] Mounting virtual environment...`]);
+      setTerminalOutput(prev => [...prev, `[${new Date().toLocaleTimeString()}] Virtual environment mounted.`]);
     }, 400);
 
     try {
@@ -134,7 +143,7 @@ export default function SyntaxSensePage() {
 
       setTerminalOutput(prev => [...prev, ...simulatedOutput]);
     } catch (err) {
-      setTerminalOutput(prev => [...prev, '\n[ERROR] Simulation failure. The code may be too complex.']);
+      setTerminalOutput(prev => [...prev, '\n[ERROR] Simulation failure. Check network connectivity.']);
     } finally {
       setIsRunning(false);
     }
@@ -219,9 +228,11 @@ export default function SyntaxSensePage() {
       fixed_code: session.correctedCode,
       changes_made: [],
       improvements: [],
-      learning_tip: "Reviewing previous sessions is a great way to reinforce concepts."
+      learning_tip: "Reviewing previous sessions helps reinforce learning."
     });
   };
+
+  if (!isMounted) return null;
 
   const isUIReady = user && !isUserLoading;
 
@@ -229,7 +240,6 @@ export default function SyntaxSensePage() {
     <TooltipProvider delayDuration={0}>
       <div className="flex h-screen w-full flex-col bg-[#1e1e1e] text-[#d4d4d4] overflow-hidden select-none font-body">
         
-        {/* Activity Bar & Main Workspace */}
         <div className="flex flex-1 overflow-hidden">
           
           {/* Activity Bar */}
@@ -327,7 +337,7 @@ export default function SyntaxSensePage() {
                       <p className="text-[11px] text-[#cccccc] truncate">main.{session.language.substring(0,3)}</p>
                     </div>
                   )) : (
-                    <p className="px-4 py-2 text-[10px] text-[#555] italic">No previous logs found.</p>
+                    <p className="px-4 py-2 text-[10px] text-[#555] italic">No logs found.</p>
                   )}
                 </div>
               </div>
@@ -336,7 +346,6 @@ export default function SyntaxSensePage() {
 
           {/* Main Workspace */}
           <main className="flex-1 flex flex-col min-w-0 bg-[#1e1e1e] relative">
-            {/* Tab Header */}
             <div className="h-9 bg-[#252526] flex items-center border-b border-[#1e1e1e] justify-between pr-4 shrink-0">
               <div className="flex items-center h-full">
                 <div className="h-full bg-[#1e1e1e] px-4 flex items-center gap-2 border-r border-[#2b2b2b] min-w-[120px]">
@@ -346,7 +355,6 @@ export default function SyntaxSensePage() {
                 </div>
               </div>
 
-              {/* Toolbar */}
               <div className="flex items-center gap-3">
                 <Select value={language} onValueChange={(v) => { setLanguage(v); setIsManualLanguage(true); }}>
                   <SelectTrigger className="w-[110px] h-6 bg-[#1e1e1e] border-[#333] text-[10px] text-[#cccccc] rounded focus:ring-0">
@@ -385,8 +393,7 @@ export default function SyntaxSensePage() {
               </div>
             </div>
 
-            {/* Editor Area */}
-            <div className="flex-1 relative editor-container">
+            <div className="flex-1 relative editor-container overflow-hidden">
               <Editor
                 height="100%"
                 theme="vs-dark"
@@ -396,13 +403,10 @@ export default function SyntaxSensePage() {
                 onChange={(val) => setCode(val || '')}
                 options={{
                   fontSize: 14,
-                  fontFamily: 'JetBrains Mono, Source Code Pro, monospace',
+                  fontFamily: 'JetBrains Mono, monospace',
                   minimap: { enabled: false },
                   scrollBeyondLastLine: false,
                   lineNumbers: 'on',
-                  glyphMargin: false,
-                  folding: true,
-                  lineNumbersMinChars: 3,
                   automaticLayout: true,
                   padding: { top: 12 },
                   tabSize: 2,
@@ -416,7 +420,7 @@ export default function SyntaxSensePage() {
               />
             </div>
 
-            {/* Bottom Panel (Terminal) */}
+            {/* Terminal */}
             <div className="h-64 border-t border-[#2b2b2b] flex flex-col bg-[#1e1e1e] shrink-0">
                <div className="h-9 flex items-center px-4 border-b border-[#2b2b2b] gap-6 shrink-0">
                   <button 
@@ -438,7 +442,7 @@ export default function SyntaxSensePage() {
                           <Download className="w-3.5 h-3.5" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Export Session Data</TooltipContent>
+                      <TooltipContent side="top" className="bg-[#252526] text-xs border-[#333]">Export Data</TooltipContent>
                     </Tooltip>
                   </div>
                </div>
@@ -448,7 +452,7 @@ export default function SyntaxSensePage() {
                     <div className="space-y-2 h-full">
                       <div className="flex items-center gap-2 text-[#858585] opacity-60">
                         <Terminal className="w-3 h-3" />
-                        <span>Input specific stack trace or runtime error for deep analysis:</span>
+                        <span>Input error logs for deep analysis:</span>
                       </div>
                       <textarea 
                         value={errorInput}
@@ -460,31 +464,30 @@ export default function SyntaxSensePage() {
                   ) : (
                     <div className="space-y-1 animate-in fade-in duration-300">
                       {terminalOutput.map((line, i) => (
-                        <div key={i} className={cn("leading-relaxed", line.includes('❌') || line.includes('[ERROR]') || line.includes('⚠️') ? "text-[#f14c4c]" : "text-[#cccccc]")}>
+                        <div key={i} className={cn("leading-relaxed", line.includes('❌') || line.includes('[ERROR]') ? "text-[#f14c4c]" : "text-[#cccccc]")}>
                           {line}
                         </div>
                       ))}
-                      {!terminalOutput.length && <p className="text-[#444] italic">Virtual environment ready. Use RUN to test isolated logic.</p>}
+                      {!terminalOutput.length && <p className="text-[#444] italic">Terminal ready. Run your code to see simulation results.</p>}
                     </div>
                   )}
                </div>
             </div>
           </main>
 
-          {/* Right Panel: AI Results */}
+          {/* AI Panel */}
           <aside className={cn(
             "bg-[#252526] border-l border-[#2b2b2b] flex flex-col sidebar-transition shrink-0 z-40 overflow-hidden",
             result ? "w-[420px] opacity-100" : "w-0 opacity-0 border-none"
           )}>
             <div className="h-9 flex items-center px-4 text-[11px] uppercase tracking-wider font-bold text-[#bbbbbb] justify-between border-b border-[#2b2b2b] shrink-0 bg-[#252526]">
-              <span className="flex items-center gap-2"><Bug className="w-4 h-4 text-[#007acc]" /> AI DIAGNOSTIC REPORT</span>
+              <span className="flex items-center gap-2"><Bug className="w-4 h-4 text-[#007acc]" /> AI DIAGNOSTIC</span>
               <X className="w-4 h-4 cursor-pointer hover:text-white" onClick={() => setResult(null)} />
             </div>
 
             {result && (
               <ScrollArea className="flex-1">
                 <div className="p-5 space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-                  {/* Execution Analysis */}
                   <div className="space-y-3">
                     <Badge className={cn(
                       "text-[9px] uppercase tracking-tighter font-bold",
@@ -498,7 +501,6 @@ export default function SyntaxSensePage() {
                     </div>
                   </div>
 
-                  {/* Corrected Code */}
                   <div className="space-y-3">
                     <h5 className="text-[10px] font-bold text-[#858585] uppercase tracking-widest flex items-center justify-between">
                       Fix Applied
@@ -511,7 +513,6 @@ export default function SyntaxSensePage() {
                     />
                   </div>
 
-                  {/* Learning Tip */}
                   <div className="p-4 bg-[#007acc]/10 border border-[#007acc]/20 rounded-lg shadow-sm">
                      <h5 className="text-[10px] font-bold text-[#007acc] uppercase mb-2 flex items-center gap-2">
                        <Sparkles className="w-3.5 h-3.5" /> LEARNING MOMENT
@@ -524,7 +525,7 @@ export default function SyntaxSensePage() {
           </aside>
         </div>
 
-        {/* Status Bar Footer */}
+        {/* Footer */}
         <footer className="h-6 bg-[#007acc] flex items-center px-3 text-[11px] text-white justify-between shrink-0 z-50">
           <div className="flex items-center gap-4">
             <Monitor className="w-3.5 h-3.5" />
@@ -532,12 +533,12 @@ export default function SyntaxSensePage() {
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  Analyzing patterns...
+                  Analyzing...
                 </>
               ) : isRunning ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  Simulating runtime...
+                  Simulating...
                 </>
               ) : (
                 <>
